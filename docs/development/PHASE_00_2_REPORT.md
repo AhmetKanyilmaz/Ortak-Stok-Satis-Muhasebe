@@ -205,4 +205,15 @@ application code or schema introduced.
 Not claimed: runtime verification of any rule (no implementation exists), empirical pressure-testing
 of the skills, or legal validation of Turkish compliance specifics.
 
+## 14. Git
+
+| Item | Value |
+| --- | --- |
+| Baseline commit | `1300cfd` |
+| Phase 00.2 commit | **`7ee5fc3`** — `chore(skills): add project-specific mobile POS agent skills` |
+| Files in that commit | 19 changed, 1907 insertions (16 skill files + 3 documentation files) |
+| Secret scan before commit | 16 skill files + 6 docs scanned → **0 hits** |
+| Remote push | **NOT performed** (requires explicit owner approval) |
+
+
 
