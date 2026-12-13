@@ -24,7 +24,7 @@ environment-bound items B1/B2 were closed in a follow-up verification pass — s
 | `eas` CLI | not installed (use `npx eas-cli`) | Expected |
 | Cline | `saoudrizwan.claude-dev-4.1.28` | OK |
 | Provider | `openai-compatible` (DeepSeek) | OK |
-| Workspace | `C:\Users\Ahmet Emirhan\Desktop\barkod` — empty, not a git repo | Baseline |
+| Workspace | `C:\Users\Ahmet Emirhan\Desktop\barkod` — empty at start; git repo + baseline commit `6f1b248` at end | OK |
 
 ## 2. Installed skills — 33, project-scoped
 
