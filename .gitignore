@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Expo / React Native
+.expo/
+.expo-shared/
+dist/
+web-build/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+android/
+ios/
+
+# Native build output
+*.hprof
+build/
+
+# Environment / secrets  (never commit credentials)
+.env
+.env.*
+!.env.example
+*.pem
+secrets.json
+
+# Testing / coverage
+coverage/
+.maestro/tmp/
+
+# Logs & OS noise
+*.log
+npm-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+
+# Turborepo
+.turbo/
+
+# NOTE: .agents/skills and skills-lock.json are intentionally COMMITTED
+# so the AI development environment is reproducible.
