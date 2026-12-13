@@ -8,6 +8,9 @@ Scope: **project-scoped** installation. The CLI resolved agent `Cline` and mater
 skill under `<workspace>\.agents\skills\<skill>\SKILL.md` with `"mode": "copy"`, `"scope": "project"`.
 Lockfile: `skills-lock.json` (workspace root) records the exact upstream commit per skill.
 
+**Current totals (after Phase 00.2): 48 skills = 33 upstream + 15 project-specific.**
+Upstream installs are locked in `skills-lock.json`; the 15 project skills are authored in-repo (§8).
+
 Global user config was preserved. The only pre-existing global skill (`context7-mcp`) and the
 pre-existing `superpowers` junction into `~\.codex\superpowers\skills` were left untouched.
 
@@ -165,5 +168,34 @@ it. That is why the 13 workflows were installed individually into the project sc
 | Cline discovery of newly installed project skills | PASS — 33/33 registered as invocable; `expo-router` invoked successfully |
 | Claude Code / Codex-only constructs in installed bodies | PASS — grep for `Task tool` / `subagent_type` / `Claude Code only` found none (only `docs/superpowers/...` output paths) |
 | Flutter / Dart dependencies introduced | NONE |
+
+## 8. Project-specific skills (Phase 00.2)
+
+Source: this repository (no upstream). License: Proprietary. Path: `.agents/skills/<name>/`.
+All 15 were authored in Phase 00.2, follow the agentskills.io layout (`SKILL.md` + optional
+`references/`), and were validated for frontmatter, name/directory match and cross-references.
+
+| # | Skill | Activation trigger (abridged) | Extra files |
+| --- | --- | --- | --- |
+| 01 | `project-architect` | module/folder/dependency changes, layer bypass, ADR work, tenant/offline boundary decisions | — |
+| 02 | `offline-sync-engine` | outbox, retries/backoff, idempotency, checkpoints, tombstones, conflicts, clock skew, offline auth | — |
+| 03 | `pos-engine` | checkout, cart, discounts, tax application, split/credit payments, suspended carts, returns | — |
+| 04 | `inventory-engine` | stock movements, counts, receiving, transfers, variants, lots/expiry, serials, valuation, negative stock | — |
+| 05 | `financial-integrity` | money/tax/rounding/cost/profit/drawer/receivables/reversals, float avoidance | — |
+| 06 | `multi-tenant-security` | tenant scoping, RLS, RBAC, sessions, local DB protection, audit, service-role bans | — |
+| 07 | `drizzle-sqlite-expert` | Drizzle/Expo SQLite schema, migrations + recovery, transactions, indices, FK pragma, query plans | — |
+| 08 | `barcode-scanner` | EAN/UPC/Code128/QR capture, normalization, duplicate suppression, permissions, unknown codes | — |
+| 09 | `native-hardware-integration` | receipt printers/ESC-POS, HID scanners, drawers, scales, native modules, platform differences | — |
+| 10 | `mobile-ui-ux` | checkout ergonomics, touch targets, five states, sync indicator, TR/EN i18n, tablet | — |
+| 11 | `mobile-quality-assurance` | POS test scenarios, evidence standard, flakiness, test data rules | — |
+| 12 | `turkey-compliance` | KVKK, retention, KDV, e-Fatura/e-Arşiv, fiscal documents, document-class boundaries | `references/authoritative-sources.md` |
+| 13 | `saas-entitlements` | plans, capabilities, lifecycle, offline policy, grace, billing abstraction, store rules | — |
+| 14 | `ai-integration` | AI gateway, invoice OCR, structured output, approval gate, safe tools, injection resistance, cost caps | — |
+| 15 | `phase-manager` | phase entry/exit, acceptance evidence, PASS/PARTIAL/FAIL, blockers, docs, git conventions | — |
+
+**Verification status:** authored + structurally validated + discoverable and invocable in Cline
+(see `PHASE_00_2_REPORT.md` §5). They are **instruction-level verified, not runtime-verified** — no
+application code exists yet, so none of their rules has been exercised against a real implementation.
+
 
 
