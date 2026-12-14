@@ -8,8 +8,8 @@ Scope: **project-scoped** installation. The CLI resolved agent `Cline` and mater
 skill under `<workspace>\.agents\skills\<skill>\SKILL.md` with `"mode": "copy"`, `"scope": "project"`.
 Lockfile: `skills-lock.json` (workspace root) records the exact upstream commit per skill.
 
-**Current totals (after Phase 00.2): 48 skills = 33 upstream + 15 project-specific.**
-Upstream installs are locked in `skills-lock.json`; the 15 project skills are authored in-repo (§8).
+**Current totals (after Phase 00.3): 49 skills = 33 upstream + 16 project-specific.**
+Upstream installs are locked in `skills-lock.json`; the 16 project skills are authored in-repo (§8, §9).
 
 Global user config was preserved. The only pre-existing global skill (`context7-mcp`) and the
 pre-existing `superpowers` junction into `~\.codex\superpowers\skills` were left untouched.
@@ -196,6 +196,26 @@ All 15 were authored in Phase 00.2, follow the agentskills.io layout (`SKILL.md`
 **Verification status:** authored + structurally validated + discoverable and invocable in Cline
 (see `PHASE_00_2_REPORT.md` §5). They are **instruction-level verified, not runtime-verified** — no
 application code exists yet, so none of their rules has been exercised against a real implementation.
+
+## 9. `docker-infrastructure` (Phase 00.3)
+
+| Field | Value |
+| --- | --- |
+| Name | `docker-infrastructure` |
+| Source | this repository (authored Phase 00.3) |
+| Version / commit | tracked with the repo; first added in the Phase 00.3 commit |
+| License | Proprietary |
+| Installation path | `.agents/skills/docker-infrastructure/SKILL.md` |
+| Purpose | Docker Desktop/WSL 2, Supabase CLI local stack, Postgres containers, networking, named volumes, health checks, backup/restore, container hardening, image pinning, CI service containers, resource limits — **backend only**, never the mobile toolchain |
+| Compatibility | Cline 4.1.28 (markdown skill, no scripts); consistent with rules 06/08/11/15 and skills `supabase`, `supabase-postgres-best-practices`, `github-actions` |
+| Installation status | created in-repo, committed |
+| Verification result | frontmatter/name/directory checks PASS; content reviewed for conflicts (see `PHASE_00_3_REPORT.md` §6) — **instruction-level only** |
+
+Rationale for adding it: the stack includes Docker + Supabase CLI, but no installed skill covered
+container/WSL/volume/health-check operations. `supabase` covers the CLI's API surface but not
+container discipline (pinning, volumes, health gates, host-vs-container split).
+
+**Total: 49 skills.**
 
 
 
