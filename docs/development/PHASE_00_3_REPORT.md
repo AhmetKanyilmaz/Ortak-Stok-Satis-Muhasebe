@@ -187,9 +187,11 @@ Untouched: upstream skill files, `skills-lock.json`, `cline_mcp_settings.json`, 
 | Item | Value |
 | --- | --- |
 | Baseline | `bd04a96` |
-| Commit message | `chore(governance): establish project engineering standards and agent rules` |
-| Remote push | **NOT performed** (approval required) |
-| Working tree after commit | clean |
+| Commit | **`9ea5a85`** — `chore(governance): establish project engineering standards and agent rules` |
+| Files in commit | 31 (1 modified + 30 created) |
+| Remote push | **NOT performed** (no remote configured; approval required) |
+| Working tree after commit | clean (**0** changes) |
+| Upstream skills modified · `skills-lock.json` changed | 0 · 0 |
 
 ## 16. Overall status
 
