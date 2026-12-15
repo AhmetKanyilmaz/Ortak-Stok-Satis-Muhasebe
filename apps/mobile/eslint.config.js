@@ -25,7 +25,7 @@ const boundaryRules = {
 module.exports = [
   ...expoConfig,
   {
-    ignores: ['android/**', 'ios/**', 'dist/**', '.expo/**', 'node_modules/**', 'coverage/**', 'babel.config.js', 'metro.config.js', 'jest.config.js', 'jest.setup.js', 'tailwind.config.js', 'eslint.config.js'],
+    ignores: ['android/**', 'ios/**', 'dist/**', '.expo/**', 'node_modules/**', 'coverage/**', 'plugins/**', 'babel.config.js', 'metro.config.js', 'jest.config.js', 'jest.setup.js', 'tailwind.config.js', 'eslint.config.js'],
   },
   {
     files: ['src/**/*.{ts,tsx}'],

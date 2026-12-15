@@ -49,3 +49,30 @@ checkpoint; continuous implementation without per-checkpoint approval.
 - ADR 0001 remains `proposed` for fiscal purposes; internal rounding policy is used for the MVP.
 - ADR 0003/0004/0005/0006/0007/0008 remain `proposed` but are the working assumptions recorded in the
   planning docs — deviations require an ADR update, not silent drift.
+
+## FT-01 Foundation (2026-12-15) — PASS
+
+**Commits:** `7d4c7f0` (Expo scaffold + domain core), `d36b1ab` (`chore(supabase): initialize local supabase config`), plus FT-01 closure commit below.
+
+**Verified checks**
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Skills | `(Get-ChildItem .agents/skills -Directory).Count` | **PASS** — 49 intact |
+| Context7 MCP | Antigravity `mcp_config.json` check | Configured in Cline (`MCP_INVENTORY.md`); official-docs fallback active in Antigravity per `AGENTS.md` §7 |
+| Docker daemon | `docker info --format '{{.ServerVersion}}'` | **PASS** — `29.8.0` |
+| Supabase CLI | `npx supabase --version` | **PASS** — `3.6.0` |
+| Supabase local stack | `npx supabase start` + `npx supabase status` | **PASS** (exit 0) — dedicated `5632x` ports (`DB: 127.0.0.1:56322`, `API/REST/Auth/Storage/Functions: 127.0.0.1:56321`, `Studio: 127.0.0.1:56323`, `Mailpit: 127.0.0.1:56324`; keys redacted) |
+| Dependency alignment | `react-native-svg` pinned to `15.16.0` + `pnpm install` | **PASS** — single resolved version `15.16.0` across workspace |
+| Expo Doctor | `npx expo-doctor` (in `apps/mobile`) | **PASS** — `20/20 checks passed. No issues detected!` |
+| Android emulator | `emulator -avd Pixel` + `adb devices` + `getprop sys.boot_completed` | **PASS** — `emulator-5554 device`, `sys.boot_completed = 1` |
+| Android dev build & install | `node ../../node_modules/expo/bin/cli run:android --no-bundler` | **PASS** — `BUILD SUCCESSFUL in 4m 29s` (329 actionable tasks); `app-debug.apk` installed on `Pixel` |
+| Android live UI smoke | Metro (`expo start --lan --port 8081`) + `am start com.ahmet54.mobile/.MainActivity` + `uiautomator dump` | **PASS** — `PID: 13463`; rendered 5-tab shell (`Panel`, `Ürünler`, `Satış`, `Raporlar`, `Diğer`) and dashboard tiles (`Bugün ciro`, `Brüt kâr`, `Satış adedi`, `Kritik stok`) |
+| Typecheck | `pnpm typecheck` | **PASS** (exit 0) |
+| Lint | `pnpm lint` | **PASS** (exit 0) |
+| Tests | `pnpm test` | **PASS** — 2 suites, 32/32 tests passed (`money.test.ts`, `quantity.test.ts`) |
+
+**Notes**
+
+- Added `apps/mobile/plugins/with-windows-ndk-cxx-shared.js` (registered in `apps/mobile/app.json`) so Windows NDK r27 + CMake 3.22 builds with spaces in `ANDROID_HOME` (`CLANG_~1.EXE` `-lc++_shared`) and deep React Native C++ paths (`CMAKE_OBJECT_PATH_MAX` + `:app` `buildStagingDirectory`) remain reproducible across future `expo prebuild` runs.
+- `supabase/config.jsonc` uses ports `56320..56329` so local Supabase runs cleanly alongside existing host containers without port collisions. No secrets or `.env` files committed.

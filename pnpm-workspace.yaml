@@ -4,6 +4,9 @@
 
 nodeLinker: hoisted
 
+overrides:
+  react-native-svg: 15.16.0
+
 allowBuilds:
   '@parcel/watcher': true
   esbuild: true

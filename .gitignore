@@ -19,6 +19,7 @@ ios/
 # Native build output
 *.hprof
 build/
+.cxx/
 
 # Environment / secrets  (never commit credentials)
 .env
