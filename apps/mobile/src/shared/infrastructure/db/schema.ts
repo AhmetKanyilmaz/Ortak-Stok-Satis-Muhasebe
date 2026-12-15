@@ -16,6 +16,21 @@ export const OUTBOX_STATUSES = [
 ] as const;
 export type OutboxStatusRow = (typeof OUTBOX_STATUSES)[number];
 
+export const PRODUCT_UNITS = [
+  'piece',
+  'kg',
+  'g',
+  'liter',
+  'ml',
+  'pack',
+  'box',
+  'meter',
+] as const;
+export type ProductUnitRow = (typeof PRODUCT_UNITS)[number];
+
+export const VAT_RATES = [0, 1, 10, 20] as const;
+export type VatRatePercent = (typeof VAT_RATES)[number];
+
 export const organizations = sqliteTable(
   'organizations',
   {
@@ -120,5 +135,77 @@ export const syncOutbox = sqliteTable(
       sql`${table.status} IN ('pending', 'processing', 'synced', 'failed', 'dead_letter')`,
     ),
     check('sync_outbox_retry_count_chk', sql`${table.retryCount} >= 0`),
+  ],
+);
+
+export const categories = sqliteTable(
+  'categories',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    sortOrder: integer('sort_order').notNull().default(0),
+    isArchived: integer('is_archived', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_categories_org_archived_sort').on(
+      table.organizationId,
+      table.isArchived,
+      table.sortOrder,
+      table.name,
+    ),
+  ],
+);
+
+export const products = sqliteTable(
+  'products',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    categoryId: text('category_id').references(() => categories.id, {
+      onDelete: 'set null',
+    }),
+    name: text('name').notNull(),
+    barcode: text('barcode'),
+    sku: text('sku'),
+    purchasePriceMinor: integer('purchase_price_minor').notNull().default(0),
+    salePriceMinor: integer('sale_price_minor').notNull().default(0),
+    vatRatePercent: integer('vat_rate_percent').notNull().default(20),
+    unit: text('unit', { enum: PRODUCT_UNITS }).notNull().default('piece'),
+    minStockMilli: integer('min_stock_milli').notNull().default(0),
+    imageUri: text('image_uri'),
+    isArchived: integer('is_archived', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_products_org_barcode_active_uniq')
+      .on(table.organizationId, table.barcode)
+      .where(sql`${table.barcode} IS NOT NULL AND ${table.isArchived} = 0`),
+    uniqueIndex('idx_products_org_sku_active_uniq')
+      .on(table.organizationId, table.sku)
+      .where(sql`${table.sku} IS NOT NULL AND ${table.isArchived} = 0`),
+    index('idx_products_org_barcode').on(table.organizationId, table.barcode),
+    index('idx_products_org_name').on(table.organizationId, table.name),
+    index('idx_products_org_archived_name').on(
+      table.organizationId,
+      table.isArchived,
+      table.name,
+    ),
+    index('idx_products_org_category').on(table.organizationId, table.categoryId),
+    check('products_purchase_price_chk', sql`${table.purchasePriceMinor} >= 0`),
+    check('products_sale_price_chk', sql`${table.salePriceMinor} >= 0`),
+    check('products_vat_rate_chk', sql`${table.vatRatePercent} IN (0, 1, 10, 20)`),
+    check(
+      'products_unit_chk',
+      sql`${table.unit} IN ('piece', 'kg', 'g', 'liter', 'ml', 'pack', 'box', 'meter')`,
+    ),
+    check('products_min_stock_chk', sql`${table.minStockMilli} >= 0`),
   ],
 );

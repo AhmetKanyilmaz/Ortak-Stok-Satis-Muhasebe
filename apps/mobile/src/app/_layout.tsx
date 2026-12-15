@@ -24,6 +24,12 @@ import {
 } from '@/features/auth';
 import { DrizzleLocalSessionRepository } from '@/features/auth/infrastructure/drizzle-local-session-repository';
 import { SupabaseAuthGateway } from '@/features/auth/infrastructure/supabase-auth-gateway';
+import {
+  CatalogProvider,
+  type CatalogRepositories,
+  DrizzleCategoryRepository,
+  DrizzleProductRepository,
+} from '@/features/catalog';
 import { createPreMigrationSqliteBackup } from '@/shared/infrastructure/db/backup';
 import { getOrOpenLocalDatabase } from '@/shared/infrastructure/db/client';
 import { runStartupMigrations } from '@/shared/infrastructure/db/migration-runner';
@@ -39,7 +45,11 @@ type BootState =
       readonly diagnosticCode: string;
       readonly isRetrying: boolean;
     }
-  | { readonly kind: 'ready'; readonly authStore: AuthStore };
+  | {
+      readonly kind: 'ready';
+      readonly authStore: AuthStore;
+      readonly catalogRepositories: CatalogRepositories;
+    };
 
 function StartupLoadingGate({ label }: { readonly label: string }) {
   return (
@@ -90,6 +100,8 @@ function RootNavigationGuard() {
       <Stack.Screen name="(auth)" />
       <Stack.Screen name="onboarding/create-business" />
       <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="products/form" />
+      <Stack.Screen name="products/scan" />
     </Stack>
   );
 }
@@ -121,10 +133,14 @@ async function performApplicationBoot(): Promise<BootState> {
       authGateway,
       localSessionRepo,
     });
+    const catalogRepositories: CatalogRepositories = {
+      categoryRepo: new DrizzleCategoryRepository(db),
+      productRepo: new DrizzleProductRepository(db),
+    };
 
     await SplashScreen.hideAsync();
     void authStore.getState().hydrate();
-    return { kind: 'ready', authStore };
+    return { kind: 'ready', authStore, catalogRepositories };
   } catch (error) {
     const code = error instanceof Error ? error.name : 'BOOT_INITIALIZATION_ERROR';
     await SplashScreen.hideAsync();
@@ -193,7 +209,9 @@ export default function RootLayout() {
               />
             ) : (
               <AuthSessionProvider store={bootState.authStore}>
-                <RootNavigationGuard />
+                <CatalogProvider repositories={bootState.catalogRepositories}>
+                  <RootNavigationGuard />
+                </CatalogProvider>
               </AuthSessionProvider>
             )}
           </ThemeProvider>

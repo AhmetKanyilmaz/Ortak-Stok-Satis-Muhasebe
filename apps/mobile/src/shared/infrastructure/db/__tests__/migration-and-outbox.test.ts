@@ -81,26 +81,28 @@ describe('Local SQLite Startup Migration Runner & Sync Outbox (T-10)', () => {
       });
 
       let backupCalledCount = 0;
-      const baseEntry = bundledMigrations.journal.entries[0];
-      if (!baseEntry) {
+      const lastEntry = bundledMigrations.journal.entries[bundledMigrations.journal.entries.length - 1];
+      if (!lastEntry) {
         throw new Error('Expected base migration journal entry');
       }
+      const nextIdx = bundledMigrations.journal.entries.length;
+      const nextKey = `m${nextIdx.toString().padStart(4, '0')}`;
 
       const upgradedBundle: DrizzleMigrationBundle = {
         journal: {
           entries: [
             ...bundledMigrations.journal.entries,
             {
-              idx: 1,
-              when: baseEntry.when + 10_000,
-              tag: '0001_additive_probe',
+              idx: nextIdx,
+              when: lastEntry.when + 10_000,
+              tag: `${nextIdx.toString().padStart(4, '0')}_additive_probe`,
               breakpoints: true,
             },
           ],
         },
         migrations: {
           ...bundledMigrations.migrations,
-          m0001: 'CREATE INDEX IF NOT EXISTS `idx_organizations_name` ON `organizations` (`name`);',
+          [nextKey]: 'CREATE INDEX IF NOT EXISTS `idx_organizations_name` ON `organizations` (`name`);',
         },
       };
 
@@ -157,26 +159,28 @@ describe('Local SQLite Startup Migration Runner & Sync Outbox (T-10)', () => {
         payload: { grandTotalMinor: 9900, currency: 'TRY' },
       });
 
-      const baseEntry = bundledMigrations.journal.entries[0];
-      if (!baseEntry) {
+      const lastEntry = bundledMigrations.journal.entries[bundledMigrations.journal.entries.length - 1];
+      if (!lastEntry) {
         throw new Error('Expected base journal entry');
       }
+      const nextIdx = bundledMigrations.journal.entries.length;
+      const nextKey = `m${nextIdx.toString().padStart(4, '0')}`;
 
       const brokenBundle: DrizzleMigrationBundle = {
         journal: {
           entries: [
             ...bundledMigrations.journal.entries,
             {
-              idx: 1,
-              when: baseEntry.when + 20_000,
-              tag: '0001_broken_sql',
+              idx: nextIdx,
+              when: lastEntry.when + 20_000,
+              tag: `${nextIdx.toString().padStart(4, '0')}_broken_sql`,
               breakpoints: true,
             },
           ],
         },
         migrations: {
           ...bundledMigrations.migrations,
-          m0001: 'ALTER TABLE non_existent_table ADD COLUMN broken integer NOT NULL;',
+          [nextKey]: 'ALTER TABLE non_existent_table ADD COLUMN broken integer NOT NULL;',
         },
       };
 

@@ -38,6 +38,12 @@
       "expo-sqlite",
       "expo-secure-store",
       "expo-localization",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Barkod taramak ve ürün eklemek için kamera erişimine izin verin."
+        }
+      ],
       "./plugins/with-windows-ndk-cxx-shared"
     ],
     "experiments": {

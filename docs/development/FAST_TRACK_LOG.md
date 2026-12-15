@@ -98,3 +98,24 @@ checkpoint; continuous implementation without per-checkpoint approval.
 - Startup migration gate in `apps/mobile/src/app/_layout.tsx` blocks route mounting until SQLite migrations + `PRAGMA foreign_key_check` complete; failures render `MigrationRecoveryScreen` without dropping user data.
 - Auth tokens are persisted via chunked `expo-secure-store` (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`); `client.ts` rejects any `sb_secret_*` or `service_role` JWT at runtime and maps `127.0.0.1` to `10.0.2.2` on Android emulators.
 - Untouched per instructions: `with-windows-ndk-cxx-shared.js`, `supabase/config.jsonc`, `money.ts`, `quantity.ts`, and `.agents/skills/` (49 skills).
+
+## FT-03 Products & Barcode (2026-12-15) — PASS
+
+**Verified checks**
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Server migration | `npx supabase migration up` + `npx supabase migration list` | **PASS** — `20261215000002_ft03_products_and_categories.sql` applied on `127.0.0.1:56322` (`categories`, `products`, composite `(organization_id, category_id)` FK, partial unique active barcode/SKU indexes, 4-verb `FORCE ROW LEVEL SECURITY`) |
+| Drizzle SQLite generation | `pnpm --filter mobile db:generate` | **PASS** — generated incremental `0001_complete_machine_man.sql` (`categories`, `products`, integer kuruş prices, scale-3 `min_stock_milli`, `(organization_id, barcode)` & `(organization_id, name)` indexes; `0000_graceful_bucky.sql` untouched) |
+| Barcode & money input | `pnpm test` (`barcode-and-money.test.ts`) | **PASS** — EAN-13/EAN-8/UPC-A/Code 128 canonicalization, GTIN check-digit rejection, 900ms duplicate-scan debounce + processing lock, unknown-barcode routing, integer kuruş parsing/formatting |
+| Catalog SQLite & outbox | `pnpm test` (`catalog-repository.test.ts`) | **PASS** — incremental `0000 -> 0001` migration, category/product CRUD, `EXPLAIN QUERY PLAN` index-backed offline barcode lookup, archive/unarchive, and atomic `sync_outbox` enqueueing (`category.upsert`, `product.upsert`, `product.archive`) |
+| Catalog RLS isolation | `pnpm test` (`catalog-rls-isolation.test.ts`) | **PASS** — live probe against `127.0.0.1:56321` proved Tenant A cannot `SELECT`/`INSERT`/`UPDATE`/`DELETE` Tenant B's categories/products or reference Tenant B's `category_id` |
+| Typecheck | `pnpm typecheck` | **PASS** (exit 0) |
+| Lint | `pnpm lint` | **PASS** (exit 0) |
+| Full test suite | `pnpm test` | **PASS** — 8 suites, 46/46 tests passed in `22.333 s` |
+
+**Scope & safety notes**
+
+- Camera barcode scanning (`BarcodeScannerView`) uses `expo-camera` (`ean13`, `ean8`, `upc_a`, `upc_e`, `code128`), `AppState` permission re-check, graceful denied-permission fallback, manual barcode entry, and unknown-barcode redirect to **Yeni Ürün Ekle**.
+- Clean Architecture boundaries enforced by ESLint (`CatalogProvider` wired in `apps/mobile/src/app/_layout.tsx`).
+- Untouched per instructions: `with-windows-ndk-cxx-shared.js`, `supabase/config.jsonc`, `20261215000001_ft02_identity_and_tenancy.sql`, `0000_graceful_bucky.sql`, `money.ts`, `quantity.ts`, and `.agents/skills/` (49 skills).
