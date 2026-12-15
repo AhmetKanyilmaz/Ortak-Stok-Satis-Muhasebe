@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 
+import { SyncStatusBanner } from '@/features/sync';
 import { Screen } from '@/shared/ui/screen';
 import { StatTile } from '@/shared/ui/stat-tile';
 import { Text } from '@/shared/ui/text';
@@ -11,6 +12,7 @@ import { Text } from '@/shared/ui/text';
 export default function DashboardScreen() {
   return (
     <Screen title="Panel" subtitle="Bugünün özeti">
+      <SyncStatusBanner />
       <View className="flex-row gap-3">
         <StatTile label="Bugün ciro" value="—" hint="FT-07" />
         <StatTile label="Brüt kâr" value="—" hint="FT-07" />

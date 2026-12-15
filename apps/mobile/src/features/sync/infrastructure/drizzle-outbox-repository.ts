@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lte, ne, or, sql } from 'drizzle-orm';
 
 import {
   type EnqueueSyncOutboxInput,
@@ -142,6 +142,67 @@ export class DrizzleSyncOutboxRepository implements SyncOutboxRepository {
       })
       .where(eq(syncOutbox.id, id))
       .run();
+  }
+
+  recoverStaleProcessing(organizationId: string, nowMs: number = Date.now()): number {
+    const stale = this.db
+      .select({ id: syncOutbox.id })
+      .from(syncOutbox)
+      .where(
+        and(
+          eq(syncOutbox.organizationId, organizationId),
+          eq(syncOutbox.status, 'processing'),
+        ),
+      )
+      .all();
+
+    if (stale.length === 0) {
+      return 0;
+    }
+
+    this.db
+      .update(syncOutbox)
+      .set({ status: 'pending', updatedAt: nowMs })
+      .where(
+        and(
+          eq(syncOutbox.organizationId, organizationId),
+          eq(syncOutbox.status, 'processing'),
+        ),
+      )
+      .run();
+
+    return stale.length;
+  }
+
+  retryRow(id: string, nowMs: number = Date.now()): void {
+    this.db
+      .update(syncOutbox)
+      .set({
+        status: 'pending',
+        retryCount: 0,
+        nextRetryAt: null,
+        lastError: null,
+        updatedAt: nowMs,
+      })
+      .where(eq(syncOutbox.id, id))
+      .run();
+  }
+
+  listUnresolvedForOrganization(organizationId: string, limit = 100): SyncOutboxRecord[] {
+    const rows = this.db
+      .select()
+      .from(syncOutbox)
+      .where(
+        and(
+          eq(syncOutbox.organizationId, organizationId),
+          ne(syncOutbox.status, 'synced'),
+        ),
+      )
+      .orderBy(desc(syncOutbox.createdAt))
+      .limit(limit)
+      .all();
+
+    return rows.map(mapRow);
   }
 
   countByStatus(organizationId: string): SyncOutboxStatusCounts {

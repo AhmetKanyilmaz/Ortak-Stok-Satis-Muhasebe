@@ -48,6 +48,13 @@ import {
   SupplierProvider,
   type SupplierRepositories,
 } from '@/features/suppliers';
+import {
+  DrizzleSyncOutboxRepository,
+  SupabaseSyncTransport,
+  SyncEngine,
+  type SyncOutboxRepository,
+  SyncProvider,
+} from '@/features/sync';
 import { createPreMigrationSqliteBackup } from '@/shared/infrastructure/db/backup';
 import { getOrOpenLocalDatabase } from '@/shared/infrastructure/db/client';
 import { runStartupMigrations } from '@/shared/infrastructure/db/migration-runner';
@@ -71,6 +78,8 @@ type BootState =
       readonly posRepository: PosRepository;
       readonly cartStore: CartStore;
       readonly supplierRepositories: SupplierRepositories;
+      readonly syncEngine: SyncEngine;
+      readonly outboxRepo: SyncOutboxRepository;
     };
 
 function StartupLoadingGate({ label }: { readonly label: string }) {
@@ -132,6 +141,7 @@ function RootNavigationGuard() {
       <Stack.Screen name="suppliers/[supplierId]" />
       <Stack.Screen name="suppliers/orders" />
       <Stack.Screen name="suppliers/orders/[orderId]" />
+      <Stack.Screen name="sync/index" />
     </Stack>
   );
 }
@@ -174,6 +184,11 @@ async function performApplicationBoot(): Promise<BootState> {
       supplierRepo: new DrizzleSupplierRepository(db),
       purchaseOrderRepo: new DrizzlePurchaseOrderRepository(db),
     };
+    const outboxRepo: SyncOutboxRepository = new DrizzleSyncOutboxRepository(db);
+    const syncEngine = new SyncEngine({
+      outboxRepo,
+      transport: new SupabaseSyncTransport(supabaseClient),
+    });
 
     await SplashScreen.hideAsync();
     void authStore.getState().hydrate();
@@ -185,6 +200,8 @@ async function performApplicationBoot(): Promise<BootState> {
       posRepository,
       cartStore,
       supplierRepositories,
+      syncEngine,
+      outboxRepo,
     };
   } catch (error) {
     const code = error instanceof Error ? error.name : 'BOOT_INITIALIZATION_ERROR';
@@ -260,7 +277,11 @@ export default function RootLayout() {
                       repository={bootState.posRepository}
                       cartStore={bootState.cartStore}>
                       <SupplierProvider repositories={bootState.supplierRepositories}>
-                        <RootNavigationGuard />
+                        <SyncProvider
+                          syncEngine={bootState.syncEngine}
+                          outboxRepo={bootState.outboxRepo}>
+                          <RootNavigationGuard />
+                        </SyncProvider>
                       </SupplierProvider>
                     </PosProvider>
                   </InventoryProvider>

@@ -48,5 +48,8 @@ export interface SyncOutboxRepository {
   markSynced(id: string, nowMs?: number): void;
   markFailed(id: string, errorMessage: string, nextRetryAt: number, nowMs?: number): void;
   markDeadLetter(id: string, errorMessage: string, nowMs?: number): void;
+  recoverStaleProcessing(organizationId: string, nowMs?: number): number;
+  retryRow(id: string, nowMs?: number): void;
+  listUnresolvedForOrganization(organizationId: string, limit?: number): SyncOutboxRecord[];
   countByStatus(organizationId: string): SyncOutboxStatusCounts;
 }

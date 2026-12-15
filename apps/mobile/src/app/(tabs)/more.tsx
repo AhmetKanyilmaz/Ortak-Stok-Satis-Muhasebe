@@ -156,6 +156,14 @@ export default function MoreScreen() {
             router.push('/suppliers/orders');
           }}
         />
+        <Button
+          label="Senkronizasyon Kuyruğu"
+          variant="secondary"
+          disabled={isSubmitting}
+          onPress={() => {
+            router.push('/sync');
+          }}
+        />
       </View>
 
       <Text variant="heading" className="mb-2">

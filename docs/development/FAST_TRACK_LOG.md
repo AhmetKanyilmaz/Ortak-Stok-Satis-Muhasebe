@@ -159,3 +159,21 @@ checkpoint; continuous implementation without per-checkpoint approval.
 
 - Turkish screens (`SuppliersListScreen`, `SupplierFormScreen`, `SupplierDetailScreen`, `PurchaseOrdersScreen` with reorder suggestions & price comparison, `PurchaseOrderDetailScreen` with "Mal Kabulü Onayla") are wired via `SupplierProvider` in `_layout.tsx` and linked from `Diğer` (`more.tsx`).
 - Untouched per instructions: `with-windows-ndk-cxx-shared.js`, `supabase/config.jsonc`, `000001`..`000003`, `0000`..`0002`, `money.ts`, `quantity.ts`, `valuation.ts`, and `.agents/skills/` (49 skills).
+
+## FT-06 Synchronization (2026-12-15) — PASS
+
+**Verified checks**
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Server migration | `npx supabase migration up` + `npx supabase migration list` | **PASS** — `20261215000005_ft06_sync_rpc.sql` applied on `127.0.0.1:56322` (`apply_sync_operation` `SECURITY DEFINER` RPC with active membership check, `processed_operations` idempotency gate, transactional support for FT-03..FT-05 operations, structured conflict return) |
+| Backoff, recovery & conflict | `pnpm test` (`sync-engine-backoff-and-recovery.test.ts`) | **PASS** — verified bounded exponential backoff (`2000ms`, `4000ms`...), `processing → pending` crash recovery, `dead_letter` escalation with `last_error` without dropping completed sales, and manual retry |
+| Live sync idempotency & RLS | `pnpm test` (`supabase-sync-rpc.test.ts`) | **PASS** — live `apply_sync_operation` against `127.0.0.1:56321` synced `product.upsert`, `stock.movement`, `sale.create`; replay of same `operation_id` returned `already_processed` with 1 `sales` row; cross-tenant RPC call rejected (`FORBIDDEN`) |
+| Typecheck | `pnpm typecheck` | **PASS** (exit 0) |
+| Lint | `pnpm lint` | **PASS** (exit 0, 0 errors, 0 warnings) |
+| Full test suite | `pnpm test` | **PASS** — 15 suites, 55/55 tests passed in `41.517 s` |
+
+**Scope & safety notes**
+
+- `SyncProvider`, `SyncStatusBanner` (`Panel` tab), and `SyncQueueScreen` (`/sync`, linked from `Diğer`) display real outbox counts, manual **Şimdi Senkronize Et** trigger, and **Tekrar Dene** for `failed`/`dead_letter` rows.
+- Untouched per instructions: `with-windows-ndk-cxx-shared.js`, `supabase/config.jsonc`, `000001`..`000004`, `0000`..`0003`, `money.ts`, `quantity.ts`, `valuation.ts`, and `.agents/skills/` (49 skills).
