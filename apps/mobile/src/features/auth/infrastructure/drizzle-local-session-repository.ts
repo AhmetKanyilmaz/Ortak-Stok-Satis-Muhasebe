@@ -10,10 +10,15 @@ import { createUuidV7 } from '@/shared/domain/ids';
 import { type LocalDrizzleDb } from '@/shared/infrastructure/db/client';
 import {
   categories,
+  inventoryBalances,
   localSessionContext,
   organizationMembers,
   organizations,
   products,
+  saleItems,
+  salePayments,
+  sales,
+  stockMovements,
   syncOutbox,
 } from '@/shared/infrastructure/db/schema';
 
@@ -229,6 +234,11 @@ export class DrizzleLocalSessionRepository implements LocalSessionRepository {
 
   purgeAllTenantData(): void {
     this.db.transaction((tx) => {
+      tx.delete(salePayments).run();
+      tx.delete(saleItems).run();
+      tx.delete(sales).run();
+      tx.delete(stockMovements).run();
+      tx.delete(inventoryBalances).run();
       tx.delete(products).run();
       tx.delete(categories).run();
       tx.delete(localSessionContext).run();

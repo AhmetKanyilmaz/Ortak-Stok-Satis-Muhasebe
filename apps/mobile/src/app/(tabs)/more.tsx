@@ -115,13 +115,29 @@ export default function MoreScreen() {
         </View>
       ) : null}
 
-      <View className="mb-6">
+      <View className="mb-6 gap-2">
         <Button
           label="Yeni İşletme Ekle"
           variant="secondary"
           disabled={isSubmitting}
           onPress={() => {
             router.push('/onboarding/create-business');
+          }}
+        />
+        <Button
+          label="Stok Hareketleri (Giriş / Çıkış / Sayım)"
+          variant="secondary"
+          disabled={isSubmitting}
+          onPress={() => {
+            router.push('/inventory/movements');
+          }}
+        />
+        <Button
+          label="Satış Geçmişi ve İade"
+          variant="secondary"
+          disabled={isSubmitting}
+          onPress={() => {
+            router.push('/sales/history');
           }}
         />
       </View>

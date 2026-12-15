@@ -1,11 +1,13 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Plus, ScanBarcode, Search } from 'lucide-react-native';
+import { PackagePlus, Plus, ScanBarcode, Search } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { useAuthSession } from '@/features/auth';
 import { type Category, type Product, PRODUCT_UNIT_SHORT_TR } from '@/features/catalog/domain/entities';
 import { formatMinorMoneyTr } from '@/features/catalog/domain/money-input';
+import { type InventoryBalance, useInventoryRepository } from '@/features/inventory';
+import { formatQuantity } from '@/shared/domain/quantity';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Screen } from '@/shared/ui/screen';
@@ -17,17 +19,20 @@ export function ProductsListScreen() {
   const router = useRouter();
   const activeOrganizationId = useAuthSession((s) => s.activeOrganizationId);
   const repos = useCatalogRepositories();
+  const inventoryRepo = useInventoryRepository();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [balances, setBalances] = useState<Record<string, InventoryBalance>>({});
 
   const refreshCatalog = useCallback(() => {
     if (!activeOrganizationId) {
       setProducts([]);
       setCategories([]);
+      setBalances({});
       return;
     }
     const nextCategories = repos.categoryRepo.listForOrganization(activeOrganizationId, false);
@@ -36,9 +41,11 @@ export function ProductsListScreen() {
       categoryId: selectedCategoryId,
       onlyArchived: showArchived,
     });
+    const nextBalances = inventoryRepo.listBalancesForOrganization(activeOrganizationId);
     setCategories(nextCategories);
     setProducts(nextProducts);
-  }, [activeOrganizationId, repos, searchQuery, selectedCategoryId, showArchived]);
+    setBalances(nextBalances);
+  }, [activeOrganizationId, inventoryRepo, repos, searchQuery, selectedCategoryId, showArchived]);
 
   useFocusEffect(
     useCallback(() => {
@@ -66,6 +73,16 @@ export function ProductsListScreen() {
             icon={<ScanBarcode size={18} color="#146CDC" />}
             onPress={() => {
               router.push('/products/scan');
+            }}
+          />
+        </View>
+        <View className="flex-1">
+          <Button
+            label="Stok Giriş"
+            variant="secondary"
+            icon={<PackagePlus size={18} color="#146CDC" />}
+            onPress={() => {
+              router.push('/inventory/movements');
             }}
           />
         </View>
@@ -206,6 +223,10 @@ export function ProductsListScreen() {
             const categoryName = product.categoryId
               ? categoryNameById.get(product.categoryId)
               : undefined;
+            const stockMilli = balances[product.id]?.currentStockMilli ?? 0;
+            const isOutOfStock = stockMilli <= 0;
+            const isCritical =
+              !isOutOfStock && product.minStockMilli > 0 && stockMilli <= product.minStockMilli;
             return (
               <Pressable
                 key={product.id}
@@ -229,6 +250,28 @@ export function ProductsListScreen() {
                         .filter(Boolean)
                         .join(' · ') || 'Barkod/SKU tanımlı değil'}
                     </Text>
+                    <View className="mt-2 flex-row items-center gap-2">
+                      <Text
+                        variant="caption"
+                        className={
+                          isOutOfStock
+                            ? 'font-semibold text-danger'
+                            : isCritical
+                              ? 'font-semibold text-warning'
+                              : 'text-content-muted'
+                        }>
+                        {`Stok: ${formatQuantity(stockMilli)} ${PRODUCT_UNIT_SHORT_TR[product.unit]}`}
+                      </Text>
+                      {isOutOfStock ? (
+                        <Text variant="caption" className="font-semibold text-danger">
+                          · Stok Yok
+                        </Text>
+                      ) : isCritical ? (
+                        <Text variant="caption" className="font-semibold text-warning">
+                          · Kritik Stok
+                        </Text>
+                      ) : null}
+                    </View>
                   </View>
                   <View className="items-end">
                     <Text variant="heading" className="text-primary">

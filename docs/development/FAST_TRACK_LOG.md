@@ -119,3 +119,24 @@ checkpoint; continuous implementation without per-checkpoint approval.
 - Camera barcode scanning (`BarcodeScannerView`) uses `expo-camera` (`ean13`, `ean8`, `upc_a`, `upc_e`, `code128`), `AppState` permission re-check, graceful denied-permission fallback, manual barcode entry, and unknown-barcode redirect to **Yeni Ürün Ekle**.
 - Clean Architecture boundaries enforced by ESLint (`CatalogProvider` wired in `apps/mobile/src/app/_layout.tsx`).
 - Untouched per instructions: `with-windows-ndk-cxx-shared.js`, `supabase/config.jsonc`, `20261215000001_ft02_identity_and_tenancy.sql`, `0000_graceful_bucky.sql`, `money.ts`, `quantity.ts`, and `.agents/skills/` (49 skills).
+
+## FT-04 Inventory & POS (2026-12-15) — PASS
+
+**Verified checks**
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Server migration | `npx supabase migration up` + `npx supabase migration list` | **PASS** — `20261215000003_ft04_inventory_and_pos.sql` applied on `127.0.0.1:56322` (`inventory_balances`, `stock_movements`, `sales`, `sale_items`, `sale_payments`, 4-verb `FORCE ROW LEVEL SECURITY`, append-only + `prevent_completed_sale_mutation` immutability triggers) |
+| Drizzle SQLite generation | `pnpm --filter mobile db:generate` | **PASS** — generated incremental `0002_good_stardust.sql` (`inventory_balances`, `stock_movements`, `sales`, `sale_items`, `sale_payments`; `0000` & `0001` untouched) |
+| Inventory valuation & ledger (`T-07`) | `pnpm test` (`inventory-valuation-and-ledger.test.ts`) | **PASS** — moving weighted average cost (`BigInt` + `divRoundHalfUp`), overflow rejection, `stock_in`/`stock_out`/`adjustment`/`count` ledger reconciliation (`balance === Σ movements`), atomic `stock.movement` outbox |
+| Atomic offline POS & returns (`T-01`/`T-02`/`T-08`) | `pnpm test` (`pos-sale-and-return.test.ts`) | **PASS** — weighed quantities (`0.750 kg`), discounts, cash change, historical `unit_cost_snapshot_minor` immutability across later purchases, partial & full returns bounded by remaining quantity, `sale.create`/`sale.return` outbox |
+| Inventory & POS RLS isolation (`T-09`) | `pnpm test` (`inventory-pos-rls-isolation.test.ts`) | **PASS** — live probe against `127.0.0.1:56321` proved Tenant A cannot read/write/mutate Tenant B's `inventory_balances`, `stock_movements`, or `sales`, and append-only immutability rejects `stock_movements` delete & completed `sales` total edit |
+| Typecheck | `pnpm typecheck` | **PASS** (exit 0) |
+| Lint | `pnpm lint` | **PASS** (exit 0, 0 errors, 0 warnings) |
+| Full test suite | `pnpm test` | **PASS** — 11 suites, 51/51 tests passed |
+
+**Scope & safety notes**
+
+- `PosSaleScreen` (`(tabs)/sale.tsx`) supports offline barcode scan, product search, +/- quantity stepper, cart discount, cash/card/credit payment recording with change calculation, and non-fiscal "Satış Tamamlandı — İşlem Özeti" banner.
+- `StockMovementsScreen`, `SalesHistoryScreen`, `SaleDetailScreen` ("İade Al"), and `ProductsListScreen` stock/critical/out-of-stock badges are wired via Clean Architecture providers in `_layout.tsx`.
+- Untouched per instructions: `with-windows-ndk-cxx-shared.js`, `supabase/config.jsonc`, `20261215000001`/`000002`, `0000`/`0001`, `money.ts`, `quantity.ts`, and `.agents/skills/` (49 skills).

@@ -30,6 +30,18 @@ import {
   DrizzleCategoryRepository,
   DrizzleProductRepository,
 } from '@/features/catalog';
+import {
+  DrizzleInventoryRepository,
+  InventoryProvider,
+  type InventoryRepository,
+} from '@/features/inventory';
+import {
+  type CartStore,
+  createCartStore,
+  DrizzlePosRepository,
+  PosProvider,
+  type PosRepository,
+} from '@/features/pos';
 import { createPreMigrationSqliteBackup } from '@/shared/infrastructure/db/backup';
 import { getOrOpenLocalDatabase } from '@/shared/infrastructure/db/client';
 import { runStartupMigrations } from '@/shared/infrastructure/db/migration-runner';
@@ -49,6 +61,9 @@ type BootState =
       readonly kind: 'ready';
       readonly authStore: AuthStore;
       readonly catalogRepositories: CatalogRepositories;
+      readonly inventoryRepository: InventoryRepository;
+      readonly posRepository: PosRepository;
+      readonly cartStore: CartStore;
     };
 
 function StartupLoadingGate({ label }: { readonly label: string }) {
@@ -102,6 +117,9 @@ function RootNavigationGuard() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="products/form" />
       <Stack.Screen name="products/scan" />
+      <Stack.Screen name="inventory/movements" />
+      <Stack.Screen name="sales/history" />
+      <Stack.Screen name="sales/[saleId]" />
     </Stack>
   );
 }
@@ -137,10 +155,20 @@ async function performApplicationBoot(): Promise<BootState> {
       categoryRepo: new DrizzleCategoryRepository(db),
       productRepo: new DrizzleProductRepository(db),
     };
+    const inventoryRepository: InventoryRepository = new DrizzleInventoryRepository(db);
+    const posRepository: PosRepository = new DrizzlePosRepository(db);
+    const cartStore = createCartStore();
 
     await SplashScreen.hideAsync();
     void authStore.getState().hydrate();
-    return { kind: 'ready', authStore, catalogRepositories };
+    return {
+      kind: 'ready',
+      authStore,
+      catalogRepositories,
+      inventoryRepository,
+      posRepository,
+      cartStore,
+    };
   } catch (error) {
     const code = error instanceof Error ? error.name : 'BOOT_INITIALIZATION_ERROR';
     await SplashScreen.hideAsync();
@@ -210,7 +238,13 @@ export default function RootLayout() {
             ) : (
               <AuthSessionProvider store={bootState.authStore}>
                 <CatalogProvider repositories={bootState.catalogRepositories}>
-                  <RootNavigationGuard />
+                  <InventoryProvider repository={bootState.inventoryRepository}>
+                    <PosProvider
+                      repository={bootState.posRepository}
+                      cartStore={bootState.cartStore}>
+                      <RootNavigationGuard />
+                    </PosProvider>
+                  </InventoryProvider>
                 </CatalogProvider>
               </AuthSessionProvider>
             )}

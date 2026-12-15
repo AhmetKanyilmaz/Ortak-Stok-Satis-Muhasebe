@@ -1,5 +1,13 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  check,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
 export const MEMBER_ROLES = ['owner', 'manager', 'cashier'] as const;
 export type MemberRoleRow = (typeof MEMBER_ROLES)[number];
@@ -30,6 +38,25 @@ export type ProductUnitRow = (typeof PRODUCT_UNITS)[number];
 
 export const VAT_RATES = [0, 1, 10, 20] as const;
 export type VatRatePercent = (typeof VAT_RATES)[number];
+
+export const STOCK_MOVEMENT_TYPES = [
+  'stock_in',
+  'stock_out',
+  'adjustment',
+  'count',
+  'sale',
+  'sale_return',
+] as const;
+export type StockMovementTypeRow = (typeof STOCK_MOVEMENT_TYPES)[number];
+
+export const SALE_STATUSES = ['completed', 'partially_returned', 'returned'] as const;
+export type SaleStatusRow = (typeof SALE_STATUSES)[number];
+
+export const SALE_PAYMENT_METHODS = ['cash', 'card', 'credit', 'mixed'] as const;
+export type SalePaymentMethodRow = (typeof SALE_PAYMENT_METHODS)[number];
+
+export const PAYMENT_ROW_METHODS = ['cash', 'card', 'credit'] as const;
+export type PaymentRowMethod = (typeof PAYMENT_ROW_METHODS)[number];
 
 export const organizations = sqliteTable(
   'organizations',
@@ -207,5 +234,152 @@ export const products = sqliteTable(
       sql`${table.unit} IN ('piece', 'kg', 'g', 'liter', 'ml', 'pack', 'box', 'meter')`,
     ),
     check('products_min_stock_chk', sql`${table.minStockMilli} >= 0`),
+  ],
+);
+
+export const inventoryBalances = sqliteTable(
+  'inventory_balances',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    currentStockMilli: integer('current_stock_milli').notNull().default(0),
+    avgCostMinor: integer('avg_cost_minor').notNull().default(0),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.organizationId, table.productId] }),
+    check('inventory_balances_avg_cost_chk', sql`${table.avgCostMinor} >= 0`),
+  ],
+);
+
+export const stockMovements = sqliteTable(
+  'stock_movements',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    movementType: text('movement_type', { enum: STOCK_MOVEMENT_TYPES }).notNull(),
+    quantityDeltaMilli: integer('quantity_delta_milli').notNull(),
+    unitCostMinor: integer('unit_cost_minor').notNull().default(0),
+    referenceType: text('reference_type'),
+    referenceId: text('reference_id'),
+    note: text('note'),
+    createdBy: text('created_by'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_stock_movements_org_product_created').on(
+      table.organizationId,
+      table.productId,
+      table.createdAt,
+    ),
+    index('idx_stock_movements_org_created').on(table.organizationId, table.createdAt),
+    check(
+      'stock_movements_type_chk',
+      sql`${table.movementType} IN ('stock_in', 'stock_out', 'adjustment', 'count', 'sale', 'sale_return')`,
+    ),
+    check('stock_movements_unit_cost_chk', sql`${table.unitCostMinor} >= 0`),
+  ],
+);
+
+export const sales = sqliteTable(
+  'sales',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    saleNumber: text('sale_number').notNull(),
+    status: text('status', { enum: SALE_STATUSES }).notNull().default('completed'),
+    subtotalMinor: integer('subtotal_minor').notNull(),
+    discountMinor: integer('discount_minor').notNull().default(0),
+    totalMinor: integer('total_minor').notNull(),
+    paymentMethod: text('payment_method', { enum: SALE_PAYMENT_METHODS }).notNull(),
+    paidMinor: integer('paid_minor').notNull().default(0),
+    changeMinor: integer('change_minor').notNull().default(0),
+    customerName: text('customer_name'),
+    note: text('note'),
+    createdBy: text('created_by'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_sales_org_sale_number_uniq').on(table.organizationId, table.saleNumber),
+    index('idx_sales_org_created').on(table.organizationId, table.createdAt),
+    check(
+      'sales_status_chk',
+      sql`${table.status} IN ('completed', 'partially_returned', 'returned')`,
+    ),
+    check(
+      'sales_payment_method_chk',
+      sql`${table.paymentMethod} IN ('cash', 'card', 'credit', 'mixed')`,
+    ),
+    check('sales_subtotal_chk', sql`${table.subtotalMinor} >= 0`),
+    check('sales_discount_chk', sql`${table.discountMinor} >= 0`),
+    check('sales_total_chk', sql`${table.totalMinor} >= 0`),
+    check('sales_paid_chk', sql`${table.paidMinor} >= 0`),
+    check('sales_change_chk', sql`${table.changeMinor} >= 0`),
+  ],
+);
+
+export const saleItems = sqliteTable(
+  'sale_items',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    saleId: text('sale_id')
+      .notNull()
+      .references(() => sales.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'restrict' }),
+    productNameSnapshot: text('product_name_snapshot').notNull(),
+    quantityMilli: integer('quantity_milli').notNull(),
+    returnedQuantityMilli: integer('returned_quantity_milli').notNull().default(0),
+    unitPriceMinor: integer('unit_price_minor').notNull(),
+    unitCostSnapshotMinor: integer('unit_cost_snapshot_minor').notNull().default(0),
+    discountMinor: integer('discount_minor').notNull().default(0),
+    lineTotalMinor: integer('line_total_minor').notNull(),
+    vatRatePercent: integer('vat_rate_percent').notNull().default(20),
+  },
+  (table) => [
+    index('idx_sale_items_org_sale').on(table.organizationId, table.saleId),
+    check('sale_items_qty_chk', sql`${table.quantityMilli} > 0`),
+    check('sale_items_returned_qty_chk', sql`${table.returnedQuantityMilli} >= 0`),
+    check('sale_items_unit_price_chk', sql`${table.unitPriceMinor} >= 0`),
+    check('sale_items_unit_cost_chk', sql`${table.unitCostSnapshotMinor} >= 0`),
+    check('sale_items_discount_chk', sql`${table.discountMinor} >= 0`),
+    check('sale_items_line_total_chk', sql`${table.lineTotalMinor} >= 0`),
+    check('sale_items_vat_rate_chk', sql`${table.vatRatePercent} IN (0, 1, 10, 20)`),
+  ],
+);
+
+export const salePayments = sqliteTable(
+  'sale_payments',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    saleId: text('sale_id')
+      .notNull()
+      .references(() => sales.id, { onDelete: 'cascade' }),
+    method: text('method', { enum: PAYMENT_ROW_METHODS }).notNull(),
+    amountMinor: integer('amount_minor').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_sale_payments_org_sale').on(table.organizationId, table.saleId),
+    check('sale_payments_method_chk', sql`${table.method} IN ('cash', 'card', 'credit')`),
+    check('sale_payments_amount_chk', sql`${table.amountMinor} > 0`),
   ],
 );
