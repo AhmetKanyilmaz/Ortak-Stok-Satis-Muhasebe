@@ -235,3 +235,21 @@ checkpoint; continuous implementation without per-checkpoint approval.
 - `gradlew.bat assembleRelease` hit Windows MAX_PATH (`Filename longer than 260 characters`) in `apps/mobile/.cxx/RelWithDebInfo/.../RNGestureHandlerDetectorShadowNode.cpp.o` — debug APK with embedded JS bundle (`app-debug.apk`) built and passed emulator smoke test; release packaging/short-path build will be handled in FT-10.
 - No physical Android device was connected via USB; physical device testing remains pending for FT-10 / user verification.
 - Untouched per instructions: `with-windows-ndk-cxx-shared.js`, `supabase/config.jsonc`, `000001`..`000007`, `0000`..`0004`, `money.ts`, `quantity.ts`, `valuation.ts`, and `.agents/skills/` (49 skills).
+
+## FT-10 Android MVP Packaging & Pilot Release Notes (2026-12-16) — PASS
+
+**Verified checks**
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Standalone Release APK | `subst X: ...` + `.\gradlew.bat assembleRelease` | **PASS** — `BUILD SUCCESSFUL in 32m 58s`, copied to gitignored `dist/barkod-mvp-android.apk` (`140.304.419` bytes / `133,8 MB`, SHA-256: `435A9DF262D4F103482971DFC05FCA25F8D61997A70F2033FE138C4E9AEFBF99`) |
+| Standalone Emulator Smoke (No Metro) | `adb -s emulator-5554 install dist/barkod-mvp-android.apk` + `am start` + `uiautomator dump` + `logcat` | **PASS** — clean standalone launch with no Metro bundler, SQLite migrations (`0000`..`0004`) succeeded, Turkish `Giriş Yap` screen rendered with zero native/JS crash or RedBox |
+| Pilot Release Notes | `docs/releases/MVP_PILOT_NOTES.md` | **PASS** — documented MVP scope, verified quality metrics, and 5 honest known limitations |
+| Typecheck | `pnpm typecheck` | **PASS** (exit 0) |
+| Lint | `pnpm lint` | **PASS** (exit 0, 0 errors, 0 warnings) |
+| Full test suite | `pnpm test` | **PASS** — 19 suites, 61/61 tests passed |
+
+**Scope & safety notes**
+
+- `dist/` is gitignored; binary `.apk` and `.env.local` are excluded from Git.
+- Physical Android device testing, live external `AI_API_KEY` wiring, and production cloud Supabase URL rebuild remain documented for pilot/post-MVP handoff in `docs/releases/MVP_PILOT_NOTES.md`.
