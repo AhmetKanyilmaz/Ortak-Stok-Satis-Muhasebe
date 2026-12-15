@@ -38,7 +38,7 @@ strategy. They remain `proposed` until the owner approves them.
 | ID | Decision (short) | File | Risk if chosen as-is | Status |
 | --- | --- | --- | --- | --- |
 | 0001 | Line-level rounding + document-level reconciliation (pending fiscal verification) | `adr/0001-financial-rounding-strategy.md` | Must match fiscal/e-invoice practice; needs `turkey-compliance` verification | `proposed` |
-| 0002 | Fixed-point quantities, up to 6 decimal places | `adr/0002-quantity-precision.md` | Integer overflow and scale-mixing; needs storage analysis | `proposed` |
+| 0002 | Fixed-point quantities, up to 6 decimal places | `adr/0002-quantity-precision.md` | Overflow analysis **completed 2026-12-15**: storage fine (int64), JS intermediate is the constraint; safe within ≈90M TL/line envelope *given mandatory mitigations*. Scale 3 still viable. Choice remains owner's. | `proposed` |
 | 0003 | Sync transport: Supabase RPC + transactional outbox | `adr/0003-sync-transport.md` | RPC surface becomes a versioned API; large payload limits | `proposed` |
 | 0004 | Controlled startup migration before app initialization | `adr/0004-sqlite-migration-runtime.md` | Startup latency and failure-mode UX on device | `proposed` |
 | 0005 | Inventory valuation: moving weighted average (FIFO later) | `adr/0005-inventory-valuation.md` | Retroactive cost correction complexity | `proposed` |

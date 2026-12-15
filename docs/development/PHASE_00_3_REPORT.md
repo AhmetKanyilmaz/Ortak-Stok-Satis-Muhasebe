@@ -131,8 +131,10 @@ S6=17, S7=3, S8=12.
    but the VS Code Rules panel should be visually confirmed once after a reload.
 2. **Conditional `paths:` frontmatter was not used** — all 15 rules are always-on for safety. If
    context pressure appears, convert path-specific ones (03/04) to conditional rules.
-3. **8 ADRs remain `proposed`** and are not binding. Phase 00.5/00.6 must not treat them as settled;
-   ADR 0002's overflow analysis and ADR 0003's payload measurements are prerequisites.
+3. **8 ADRs remain `proposed`** and are not binding. Phase 00.5/00.6 must not treat them as settled.
+   Since this report was written, ADR 0002's overflow analysis **has been completed**
+   (see the ADR's "Overflow analysis" section, computed 2026-12-15). ADR 0003's payload/timeout
+   measurement is still outstanding.
 4. **`docker-infrastructure` was never executed** — no container was started (stop condition), so its
    commands are unexercised. First real check happens in Phase 01.
 5. **Rule ↔ skill duplication is intentional at the constraint level** ("no floats" appears in rule 07

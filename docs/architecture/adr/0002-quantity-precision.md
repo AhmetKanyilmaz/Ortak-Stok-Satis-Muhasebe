@@ -90,3 +90,56 @@ None. Indirectly: exact quantities make inventory fraud/rounding abuse detectabl
 - Are 6 decimals actually needed, or is 3 sufficient with a documented upgrade path?
 - Do any target tenants need unit-of-measure conversion at sale time (kg ↔ piece)?
 - BigInt vs number strategy on the JS side, and its JSON transport representation.
+
+## Overflow analysis (computed 2026-12-15)
+
+Measured, not estimated. Constants: JS `Number.MAX_SAFE_INTEGER = 9007199254740991` (2^53−1);
+SQLite `INTEGER` is 64-bit (`9223372036854775807`).
+
+The dangerous intermediate is `stored_quantity × unit_price_minor` (a quantity at scale 6 multiplied
+by a price in minor units). Computed ceilings:
+
+| Scale | Unit price | Max quantity in one line |
+| --- | --- | --- |
+| 3 dp | 1,000.00 TL | 9,007,199 units |
+| 3 dp | 10,000.00 TL | 900,719 units |
+| 3 dp | 100,000.00 TL | 90,071 units |
+| 6 dp | 1,000.00 TL | 90,071 units |
+| 6 dp | 10,000.00 TL | 9,007 units |
+| 6 dp | 100,000.00 TL | 900 units |
+
+Derived line-value ceiling (naive multiplication in JS numbers):
+
+- **Scale 6:** `qty × price_minor ≤ 9,007,199,254` kuruş ⇒ **≈ 90 million TL per line**.
+- **Scale 3:** `qty × price_minor ≤ 9,007,199,254,740` kuruş ⇒ **≈ 9 billion TL per line**.
+
+### Findings
+
+1. **Storage is not the constraint.** SQLite's 64-bit integer handles scale 6 comfortably
+   (≈ 9.2 × 10^18 vs our ≈ 9.0 × 10^15 working envelope).
+2. **JavaScript is the constraint**, and only for the *intermediate* product — not for realistic
+   POS line values. A 90 million TL single line is far outside a small business's needs, so scale 6
+   is safe **in practice**.
+3. **However**, naive `qty_scaled * price_minor` silently loses precision *before* any range check
+   can fire. The failure mode is silent wrong money, which is the worst class of bug here.
+4. Summing many lines, multiplying by rates (bps), or discount math adds further products that must
+   also stay inside the envelope.
+
+### Required mitigations (if scale 6 is ratified)
+
+- All quantity×price and rate multiplications go through **one** helper that either (a) uses `BigInt`
+  internally and range-checks the result, or (b) proves the operands are inside the envelope before
+  multiplying. No ad-hoc `*` in money/quantity paths.
+- A documented **max line value** and **max document total** with explicit typed errors when exceeded
+  (reject, never silently truncate).
+- Property-based test: random operands at the extremes of the documented envelope never produce a
+  value above `MAX_SAFE_INTEGER`; operands beyond it raise the typed error.
+- JSON boundary: `BigInt` is not JSON-serializable — any `BigInt` that leaves the domain must be
+  converted to a decimal string, documented at that boundary.
+- `grep` gate: no bare multiplication between a quantity-typed and money-typed value outside the helper.
+
+### Impact on this ADR
+
+The analysis **reduces** the risk from "unanalysed → possibly unsafe" to "safe within a documented
+envelope, given the mitigations above". It does **not** ratify the decision: scale 3 remains viable
+and simpler, and the choice is still the owner's (see Open questions). Status stays `proposed`.
