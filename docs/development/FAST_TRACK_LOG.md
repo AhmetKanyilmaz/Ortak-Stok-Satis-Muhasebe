@@ -52,7 +52,7 @@ checkpoint; continuous implementation without per-checkpoint approval.
 
 ## FT-01 Foundation (2026-12-15) — PASS
 
-**Commits:** `7d4c7f0` (Expo scaffold + domain core), `d36b1ab` (`chore(supabase): initialize local supabase config`), plus FT-01 closure commit below.
+**Commits:** `7d4c7f0` (Expo scaffold + domain core), `d36b1ab` (`chore(supabase): initialize local supabase config`), `d15f914` (`chore(foundation): complete FT-01 verification, supabase ports and android dev build`)
 
 **Verified checks**
 
@@ -76,3 +76,25 @@ checkpoint; continuous implementation without per-checkpoint approval.
 
 - Added `apps/mobile/plugins/with-windows-ndk-cxx-shared.js` (registered in `apps/mobile/app.json`) so Windows NDK r27 + CMake 3.22 builds with spaces in `ANDROID_HOME` (`CLANG_~1.EXE` `-lc++_shared`) and deep React Native C++ paths (`CMAKE_OBJECT_PATH_MAX` + `:app` `buildStagingDirectory`) remain reproducible across future `expo prebuild` runs.
 - `supabase/config.jsonc` uses ports `56320..56329` so local Supabase runs cleanly alongside existing host containers without port collisions. No secrets or `.env` files committed.
+
+## FT-02 Identity & Local Data (2026-12-15) — PASS
+
+**Verified checks**
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Local env wiring | `git check-ignore -v apps/mobile/.env.local` | **PASS** — `apps/mobile/.gitignore:34:.env*.local` (`EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:56321` + anon key only; `service_role` runtime-rejected) |
+| Server migration | `npx supabase migration up` + `npx supabase migration list` | **PASS** — `20261215000001_ft02_identity_and_tenancy.sql` applied on `127.0.0.1:56322` (`profiles`, `organizations`, `organization_members`, `processed_operations`, 4-verb `FORCE ROW LEVEL SECURITY`, atomic `create_organization_with_owner` RPC) |
+| Drizzle SQLite generation | `pnpm --filter mobile db:generate` | **PASS** — generated `0000_graceful_bucky.sql` (`organizations`, `organization_members`, `local_session_context`, `sync_outbox` with FK + CHECK + composite indexes) |
+| Migration safety & outbox (`T-10`) | `pnpm test` (`migration-and-outbox.test.ts`) | **PASS** — verified `PRAGMA journal_mode = WAL`, `PRAGMA foreign_keys = 1` probe, FK violation rejection, pre-migration backup hook, non-destructive failure gate (recovery UI without data wipe), unique `operation_id`, and `processing → pending` crash recovery |
+| Session & offline reopen | `pnpm test` (`session-and-validation.test.ts`) | **PASS** — verified TR Zod schemas, register → create business → cold offline reopen stays signed in with active `organization_id`, unsynced-outbox sign-out guard, and clean tenant purge on sign-out |
+| Cross-tenant RLS denial (`T-09`) | `pnpm test` (`supabase-rls-isolation.test.ts`) | **PASS** — live probe against `127.0.0.1:56321` proved Tenant A gets `0` rows / RLS denial on `SELECT`/`INSERT`/`UPDATE`/`DELETE`/count across Tenant B's `organizations`, `organization_members`, `processed_operations`, and `profiles`, plus direct `organizations` insert denial |
+| Typecheck | `pnpm typecheck` | **PASS** (exit 0) |
+| Lint | `pnpm lint` | **PASS** (exit 0) |
+| Full test suite | `pnpm test` | **PASS** — 5 suites, 39/39 tests passed in `30.522 s` |
+
+**Scope & safety notes**
+
+- Startup migration gate in `apps/mobile/src/app/_layout.tsx` blocks route mounting until SQLite migrations + `PRAGMA foreign_key_check` complete; failures render `MigrationRecoveryScreen` without dropping user data.
+- Auth tokens are persisted via chunked `expo-secure-store` (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`); `client.ts` rejects any `sb_secret_*` or `service_role` JWT at runtime and maps `127.0.0.1` to `10.0.2.2` on Android emulators.
+- Untouched per instructions: `with-windows-ndk-cxx-shared.js`, `supabase/config.jsonc`, `money.ts`, `quantity.ts`, and `.agents/skills/` (49 skills).

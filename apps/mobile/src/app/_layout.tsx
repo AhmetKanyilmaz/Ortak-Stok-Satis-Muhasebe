@@ -1,33 +1,181 @@
 import '@/global.css';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import {
+  DarkTheme,
+  DefaultTheme,
+  Stack,
+  ThemeProvider,
+  useRouter,
+  useSegments,
+} from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, useColorScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-SplashScreen.preventAutoHideAsync();
+import {
+  AuthSessionProvider,
+  type AuthStore,
+  createAuthSessionStore,
+  MigrationRecoveryScreen,
+  useAuthSession,
+} from '@/features/auth';
+import { DrizzleLocalSessionRepository } from '@/features/auth/infrastructure/drizzle-local-session-repository';
+import { SupabaseAuthGateway } from '@/features/auth/infrastructure/supabase-auth-gateway';
+import { createPreMigrationSqliteBackup } from '@/shared/infrastructure/db/backup';
+import { getOrOpenLocalDatabase } from '@/shared/infrastructure/db/client';
+import { runStartupMigrations } from '@/shared/infrastructure/db/migration-runner';
+import { getSupabaseClient } from '@/shared/infrastructure/supabase/client';
+import { Text } from '@/shared/ui/text';
+
+void SplashScreen.preventAutoHideAsync();
+
+type BootState =
+  | { readonly kind: 'migrating' }
+  | {
+      readonly kind: 'migration_failed';
+      readonly diagnosticCode: string;
+      readonly isRetrying: boolean;
+    }
+  | { readonly kind: 'ready'; readonly authStore: AuthStore };
+
+function StartupLoadingGate({ label }: { readonly label: string }) {
+  return (
+    <View className="flex-1 items-center justify-center bg-surface px-6">
+      <ActivityIndicator size="large" />
+      <Text variant="body" muted className="mt-4 text-center">
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+function RootNavigationGuard() {
+  const stage = useAuthSession((s) => s.stage);
+  const segments = useSegments();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (stage === 'hydrating') {
+      return;
+    }
+
+    const rootSegment = segments[0];
+    const inAuthGroup = rootSegment === '(auth)';
+    const inOnboarding = rootSegment === 'onboarding';
+
+    if (stage === 'unauthenticated' && !inAuthGroup) {
+      router.replace('/(auth)/sign-in');
+      return;
+    }
+
+    if (stage === 'needs_organization' && !inOnboarding) {
+      router.replace('/onboarding/create-business');
+      return;
+    }
+
+    if (stage === 'authenticated' && inAuthGroup) {
+      router.replace('/(tabs)');
+    }
+  }, [router, segments, stage]);
+
+  if (stage === 'hydrating') {
+    return <StartupLoadingGate label="Oturum doğrulanıyor..." />;
+  }
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(auth)" />
+      <Stack.Screen name="onboarding/create-business" />
+      <Stack.Screen name="(tabs)" />
+    </Stack>
+  );
+}
+
+async function performApplicationBoot(): Promise<BootState> {
+  try {
+    const { sqlite, db } = getOrOpenLocalDatabase();
+    const migrationResult = await runStartupMigrations({
+      sqlite,
+      db,
+      onBeforePendingMigrationBackup: () => {
+        createPreMigrationSqliteBackup(sqlite);
+      },
+    });
+
+    if (migrationResult.status === 'failed') {
+      await SplashScreen.hideAsync();
+      return {
+        kind: 'migration_failed',
+        diagnosticCode: migrationResult.diagnosticCode,
+        isRetrying: false,
+      };
+    }
+
+    const supabaseClient = getSupabaseClient();
+    const authGateway = new SupabaseAuthGateway(supabaseClient);
+    const localSessionRepo = new DrizzleLocalSessionRepository(db);
+    const authStore = createAuthSessionStore({
+      authGateway,
+      localSessionRepo,
+    });
+
+    await SplashScreen.hideAsync();
+    void authStore.getState().hydrate();
+    return { kind: 'ready', authStore };
+  } catch (error) {
+    const code = error instanceof Error ? error.name : 'BOOT_INITIALIZATION_ERROR';
+    await SplashScreen.hideAsync();
+    return {
+      kind: 'migration_failed',
+      diagnosticCode: code,
+      isRetrying: false,
+    };
+  }
+}
 
 /**
- * Composition root (docs/ARCHITECTURE.md §1). Wiring only — no business logic.
- * The SQLite migration boot sequence lands here in FT-02.
+ * Composition root (docs/ARCHITECTURE.md §1–§2).
+ * Enforces the exact boot sequence:
+ *  1. Open SQLite (WAL + foreign_keys=ON)
+ *  2. Backup if pending + apply migrations + foreign_key_check + outbox crash recovery
+ *  3. Hydrate SecureStore + local SQLite session
+ *  4. Mount guarded navigation routes
  */
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const [bootState, setBootState] = useState<BootState>({ kind: 'migrating' });
+  const [bootAttempt, setBootAttempt] = useState(0);
   const [queryClient] = useState(
     () =>
       new QueryClient({
         defaultOptions: {
-          // Reads only. Writes always go through use cases + the outbox (rule 06).
           queries: { staleTime: 30_000, retry: 2 },
         },
       }),
   );
 
   useEffect(() => {
-    void SplashScreen.hideAsync();
+    let mounted = true;
+    void performApplicationBoot().then((nextState) => {
+      if (mounted) {
+        setBootState(nextState);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [bootAttempt]);
+
+  const handleRetryMigration = useCallback(() => {
+    setBootState((prev) =>
+      prev.kind === 'migration_failed'
+        ? { ...prev, isRetrying: true }
+        : { kind: 'migrating' },
+    );
+    setBootAttempt((n) => n + 1);
   }, []);
 
   return (
@@ -35,9 +183,19 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-            <Stack screenOptions={{ headerShown: false }}>
-              <Stack.Screen name="(tabs)" />
-            </Stack>
+            {bootState.kind === 'migrating' ? (
+              <StartupLoadingGate label="Yerel veritabanı hazırlanıyor..." />
+            ) : bootState.kind === 'migration_failed' ? (
+              <MigrationRecoveryScreen
+                diagnosticCode={bootState.diagnosticCode}
+                isRetrying={bootState.isRetrying}
+                onRetry={handleRetryMigration}
+              />
+            ) : (
+              <AuthSessionProvider store={bootState.authStore}>
+                <RootNavigationGuard />
+              </AuthSessionProvider>
+            )}
           </ThemeProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
