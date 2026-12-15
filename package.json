@@ -1,0 +1,20 @@
+{
+  "name": "barkod-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@12.5.1",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=12.0.0"
+  },
+  "scripts": {
+    "mobile": "pnpm --filter mobile",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "turbo:build": "turbo run build"
+  },
+  "devDependencies": {
+    "turbo": "^2.6.3"
+  }
+}
