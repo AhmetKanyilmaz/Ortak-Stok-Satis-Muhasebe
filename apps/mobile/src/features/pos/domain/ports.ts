@@ -21,6 +21,7 @@ export interface CompleteSaleInput {
   readonly paymentMethod: SalePaymentMethod;
   readonly payments: readonly SalePaymentInput[];
   readonly tenderedCashMinor?: MinorUnits;
+  readonly customerId?: string | null;
   readonly customerName?: string | null;
   readonly note?: string | null;
   readonly createdBy?: string | null;

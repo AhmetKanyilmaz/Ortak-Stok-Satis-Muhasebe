@@ -31,6 +31,13 @@ import {
   DrizzleProductRepository,
 } from '@/features/catalog';
 import {
+  type CustomerRepository,
+  FinanceProvider,
+  type FinanceRepository,
+} from '@/features/finance';
+import { DrizzleCustomerRepository } from '@/features/finance/infrastructure/drizzle-customer-repository';
+import { DrizzleFinanceRepository } from '@/features/finance/infrastructure/drizzle-finance-repository';
+import {
   DrizzleInventoryRepository,
   InventoryProvider,
   type InventoryRepository,
@@ -78,6 +85,8 @@ type BootState =
       readonly posRepository: PosRepository;
       readonly cartStore: CartStore;
       readonly supplierRepositories: SupplierRepositories;
+      readonly customerRepository: CustomerRepository;
+      readonly financeRepository: FinanceRepository;
       readonly syncEngine: SyncEngine;
       readonly outboxRepo: SyncOutboxRepository;
     };
@@ -141,6 +150,9 @@ function RootNavigationGuard() {
       <Stack.Screen name="suppliers/[supplierId]" />
       <Stack.Screen name="suppliers/orders" />
       <Stack.Screen name="suppliers/orders/[orderId]" />
+      <Stack.Screen name="finance/index" />
+      <Stack.Screen name="customers/index" />
+      <Stack.Screen name="customers/[customerId]" />
       <Stack.Screen name="sync/index" />
     </Stack>
   );
@@ -184,6 +196,8 @@ async function performApplicationBoot(): Promise<BootState> {
       supplierRepo: new DrizzleSupplierRepository(db),
       purchaseOrderRepo: new DrizzlePurchaseOrderRepository(db),
     };
+    const customerRepository: CustomerRepository = new DrizzleCustomerRepository(db);
+    const financeRepository: FinanceRepository = new DrizzleFinanceRepository(db);
     const outboxRepo: SyncOutboxRepository = new DrizzleSyncOutboxRepository(db);
     const syncEngine = new SyncEngine({
       outboxRepo,
@@ -200,6 +214,8 @@ async function performApplicationBoot(): Promise<BootState> {
       posRepository,
       cartStore,
       supplierRepositories,
+      customerRepository,
+      financeRepository,
       syncEngine,
       outboxRepo,
     };
@@ -277,11 +293,15 @@ export default function RootLayout() {
                       repository={bootState.posRepository}
                       cartStore={bootState.cartStore}>
                       <SupplierProvider repositories={bootState.supplierRepositories}>
-                        <SyncProvider
-                          syncEngine={bootState.syncEngine}
-                          outboxRepo={bootState.outboxRepo}>
-                          <RootNavigationGuard />
-                        </SyncProvider>
+                        <FinanceProvider
+                          customerRepository={bootState.customerRepository}
+                          financeRepository={bootState.financeRepository}>
+                          <SyncProvider
+                            syncEngine={bootState.syncEngine}
+                            outboxRepo={bootState.outboxRepo}>
+                            <RootNavigationGuard />
+                          </SyncProvider>
+                        </FinanceProvider>
                       </SupplierProvider>
                     </PosProvider>
                   </InventoryProvider>

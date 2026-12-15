@@ -157,6 +157,22 @@ export default function MoreScreen() {
           }}
         />
         <Button
+          label="Finans ve Kasa"
+          variant="secondary"
+          disabled={isSubmitting}
+          onPress={() => {
+            router.push('/finance');
+          }}
+        />
+        <Button
+          label="Müşteriler ve Veresiye"
+          variant="secondary"
+          disabled={isSubmitting}
+          onPress={() => {
+            router.push('/customers');
+          }}
+        />
+        <Button
           label="Senkronizasyon Kuyruğu"
           variant="secondary"
           disabled={isSubmitting}

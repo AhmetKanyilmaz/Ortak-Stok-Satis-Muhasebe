@@ -177,3 +177,22 @@ checkpoint; continuous implementation without per-checkpoint approval.
 
 - `SyncProvider`, `SyncStatusBanner` (`Panel` tab), and `SyncQueueScreen` (`/sync`, linked from `Diğer`) display real outbox counts, manual **Şimdi Senkronize Et** trigger, and **Tekrar Dene** for `failed`/`dead_letter` rows.
 - Untouched per instructions: `with-windows-ndk-cxx-shared.js`, `supabase/config.jsonc`, `000001`..`000004`, `0000`..`0003`, `money.ts`, `quantity.ts`, `valuation.ts`, and `.agents/skills/` (49 skills).
+
+## FT-07 Finance & Reporting (2026-12-15) — PASS
+
+**Verified checks**
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Server migration | `npx supabase migration up --local` + `npx supabase migration list --local` | **PASS** — `20261215000006_ft07_finance_and_customers.sql` applied on `127.0.0.1:56322` (`customers`, `customer_collections`, `finance_entries`, `sales.customer_id` composite FK, 4-verb `FORCE ROW LEVEL SECURITY`, append-only protection, `apply_sync_operation` extended for `customer.*` & `finance.entry`) |
+| Drizzle SQLite generation | `pnpm db:generate` (`apps/mobile`) | **PASS** — generated incremental `0004_serious_wild_child.sql` (`0000`..`0003` untouched) |
+| Financial accuracy & outbox | `pnpm test` (`finance-and-reports.test.ts`) | **PASS** — verified immutable historical `unitCostSnapshotMinor` gross profit, operating expenses/income net result, cash register net balance, customer receivables after credit sale + partial collection, and atomic `sync_outbox` enqueueing |
+| Finance RLS isolation & sync | `pnpm test` (`finance-rls-isolation.test.ts`) | **PASS** — live probe against `127.0.0.1:56321` verified `customer.upsert`, `customer.collection`, idempotent `finance.entry`, cross-tenant isolation, and append-only protection |
+| Typecheck | `pnpm typecheck` | **PASS** (exit 0) |
+| Lint | `pnpm lint` | **PASS** (exit 0, 0 errors, 0 warnings) |
+| Full test suite | `pnpm test` | **PASS** — 17 suites, 57/57 tests passed in `36.536 s` |
+
+**Scope & safety notes**
+
+- Live Turkish UI wired via `FinanceProvider` in `_layout.tsx`: `Panel` (`(tabs)/index.tsx`), `Raporlar` (`(tabs)/reports.tsx` with `Günlük`/`Haftalık`/`Aylık`, native bar chart, top products, inventory valuation, payables/receivables), `Finans ve Kasa` (`/finance`), `Müşteriler ve Veresiye` (`/customers`, `/customers/[customerId]`), and customer selection on `Veresiye` POS checkout (`pos-sale-screen.tsx`).
+- Untouched per instructions: `with-windows-ndk-cxx-shared.js`, `supabase/config.jsonc`, `000001`..`000005`, `0000`..`0003`, `money.ts`, `quantity.ts`, `valuation.ts`, and `.agents/skills/` (49 skills).

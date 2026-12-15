@@ -12,6 +12,7 @@ import {
   PRODUCT_UNIT_SHORT_TR,
   useCatalogRepositories,
 } from '@/features/catalog';
+import { useFinanceRepositories } from '@/features/finance';
 import { computeCashChange } from '@/features/pos/domain/calculations';
 import { type PaymentRowMethod, type SaleSummary } from '@/features/pos/domain/entities';
 import { addQuantity, formatQuantity, MILLI_PER_UNIT, subtractQuantity } from '@/shared/domain/quantity';
@@ -28,6 +29,7 @@ export function PosSaleScreen() {
   const activeOrganizationId = useAuthSession((s) => s.activeOrganizationId);
   const user = useAuthSession((s) => s.user);
   const { productRepo } = useCatalogRepositories();
+  const { customerRepository } = useFinanceRepositories();
   const posRepo = usePosRepository();
 
   const lines = useCart((s) => s.lines);
@@ -43,10 +45,18 @@ export function PosSaleScreen() {
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [selectedMethod, setSelectedMethod] = useState<PaymentRowMethod>('cash');
   const [cashTenderedText, setCashTenderedText] = useState('');
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [customerName, setCustomerName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lastCompletedSale, setLastCompletedSale] = useState<SaleSummary | null>(null);
+
+  const customerOptions = useMemo(() => {
+    if (!activeOrganizationId || !paymentModalOpen || selectedMethod !== 'credit') {
+      return [];
+    }
+    return customerRepository.listCustomersWithBalances(activeOrganizationId);
+  }, [activeOrganizationId, customerRepository, paymentModalOpen, selectedMethod]);
 
   const searchResults = useMemo<Product[]>(() => {
     const clean = searchQuery.trim();
@@ -132,6 +142,7 @@ export function PosSaleScreen() {
             ? [{ method: selectedMethod, amountMinor: totals.totalMinor }]
             : [],
         tenderedCashMinor,
+        customerId: selectedMethod === 'credit' ? selectedCustomerId : null,
         customerName: selectedMethod === 'credit' ? customerName : null,
         createdBy: user?.id ?? null,
       });
@@ -139,6 +150,7 @@ export function PosSaleScreen() {
       clearCart();
       setDiscountInput('');
       setCashTenderedText('');
+      setSelectedCustomerId(null);
       setCustomerName('');
       setPaymentModalOpen(false);
       setLastCompletedSale(detail.sale);
@@ -417,12 +429,60 @@ export function PosSaleScreen() {
             ) : null}
 
             {selectedMethod === 'credit' ? (
-              <TextField
-                label="Müşteri Adı (İsteğe bağlı)"
-                placeholder="Örn. Mehmet Demir"
-                value={customerName}
-                onChangeText={setCustomerName}
-              />
+              <View className="mb-3 gap-2">
+                {customerOptions.length > 0 ? (
+                  <View className="gap-1.5">
+                    <Text variant="caption" muted>
+                      Kayıtlı Müşteri Seç (İsteğe bağlı)
+                    </Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                      <View className="flex-row gap-2">
+                        {customerOptions.map((item) => {
+                          const isSelected = selectedCustomerId === item.customer.id;
+                          return (
+                            <Pressable
+                              key={item.customer.id}
+                              accessibilityRole="button"
+                              onPress={() => {
+                                if (isSelected) {
+                                  setSelectedCustomerId(null);
+                                  setCustomerName('');
+                                } else {
+                                  setSelectedCustomerId(item.customer.id);
+                                  setCustomerName(item.customer.name);
+                                }
+                              }}
+                              className={`rounded-full border px-3 py-1.5 ${
+                                isSelected
+                                  ? 'border-primary bg-primary/10'
+                                  : 'border-border bg-surface-raised'
+                              }`}>
+                              <Text
+                                variant="caption"
+                                className={
+                                  isSelected ? 'font-semibold text-primary' : 'text-content'
+                                }>
+                                {item.customer.name}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </ScrollView>
+                  </View>
+                ) : null}
+                <TextField
+                  label="Müşteri Adı (İsteğe bağlı)"
+                  placeholder="Örn. Mehmet Demir"
+                  value={customerName}
+                  onChangeText={(text) => {
+                    setCustomerName(text);
+                    if (selectedCustomerId) {
+                      setSelectedCustomerId(null);
+                    }
+                  }}
+                />
+              </View>
             ) : null}
 
             <View className="mt-2 gap-2">

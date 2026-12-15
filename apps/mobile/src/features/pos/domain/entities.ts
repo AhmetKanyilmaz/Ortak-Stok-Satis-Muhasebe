@@ -43,6 +43,7 @@ export interface SaleSummary {
   readonly paymentMethod: SalePaymentMethod;
   readonly paidMinor: MinorUnits;
   readonly changeMinor: MinorUnits;
+  readonly customerId: string | null;
   readonly customerName: string | null;
   readonly note: string | null;
   readonly createdBy: string | null;

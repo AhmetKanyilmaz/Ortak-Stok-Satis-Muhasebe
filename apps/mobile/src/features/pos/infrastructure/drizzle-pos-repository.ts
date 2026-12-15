@@ -45,6 +45,7 @@ function mapSale(row: typeof sales.$inferSelect): SaleSummary {
     paymentMethod: row.paymentMethod,
     paidMinor: row.paidMinor,
     changeMinor: row.changeMinor,
+    customerId: row.customerId,
     customerName: row.customerName,
     note: row.note,
     createdBy: row.createdBy,
@@ -137,6 +138,7 @@ export class DrizzlePosRepository implements PosRepository {
         .values({
           id: saleId,
           organizationId: input.organizationId,
+          customerId: input.customerId ?? null,
           saleNumber,
           status: 'completed',
           subtotalMinor: totals.subtotalMinor,
@@ -276,6 +278,7 @@ export class DrizzlePosRepository implements PosRepository {
               paymentMethod: input.paymentMethod,
               paidMinor,
               changeMinor,
+              customerId: input.customerId ?? null,
               customerName: input.customerName?.trim() || null,
               createdAt: nowMs,
             },

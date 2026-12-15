@@ -75,6 +75,12 @@ export const SUPPLIER_PAYMENT_METHODS = [
 ] as const;
 export type SupplierPaymentMethodRow = (typeof SUPPLIER_PAYMENT_METHODS)[number];
 
+export const FINANCE_ENTRY_TYPES = ['income', 'expense'] as const;
+export type FinanceEntryTypeRow = (typeof FINANCE_ENTRY_TYPES)[number];
+
+export const FINANCE_PAYMENT_METHODS = ['cash', 'card', 'bank_transfer'] as const;
+export type FinancePaymentMethodRow = (typeof FINANCE_PAYMENT_METHODS)[number];
+
 export const organizations = sqliteTable(
   'organizations',
   {
@@ -307,6 +313,26 @@ export const stockMovements = sqliteTable(
   ],
 );
 
+export const customers = sqliteTable(
+  'customers',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    phone: text('phone'),
+    note: text('note'),
+    isArchived: integer('is_archived', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_customers_org_name').on(table.organizationId, table.name),
+    index('idx_customers_org_archived').on(table.organizationId, table.isArchived),
+  ],
+);
+
 export const sales = sqliteTable(
   'sales',
   {
@@ -314,6 +340,7 @@ export const sales = sqliteTable(
     organizationId: text('organization_id')
       .notNull()
       .references(() => organizations.id, { onDelete: 'cascade' }),
+    customerId: text('customer_id').references(() => customers.id, { onDelete: 'set null' }),
     saleNumber: text('sale_number').notNull(),
     status: text('status', { enum: SALE_STATUSES }).notNull().default('completed'),
     subtotalMinor: integer('subtotal_minor').notNull(),
@@ -330,6 +357,7 @@ export const sales = sqliteTable(
   (table) => [
     uniqueIndex('idx_sales_org_sale_number_uniq').on(table.organizationId, table.saleNumber),
     index('idx_sales_org_created').on(table.organizationId, table.createdAt),
+    index('idx_sales_org_customer').on(table.organizationId, table.customerId),
     check(
       'sales_status_chk',
       sql`${table.status} IN ('completed', 'partially_returned', 'returned')`,
@@ -589,6 +617,66 @@ export const supplierPayments = sqliteTable(
     check(
       'supplier_payments_method_chk',
       sql`${table.method} IN ('cash', 'bank_transfer', 'card', 'other')`,
+    ),
+  ],
+);
+
+export const customerCollections = sqliteTable(
+  'customer_collections',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    customerId: text('customer_id')
+      .notNull()
+      .references(() => customers.id, { onDelete: 'restrict' }),
+    saleId: text('sale_id').references(() => sales.id, { onDelete: 'set null' }),
+    amountMinor: integer('amount_minor').notNull(),
+    method: text('method', { enum: FINANCE_PAYMENT_METHODS }).notNull(),
+    note: text('note'),
+    collectedAt: integer('collected_at').notNull(),
+    createdBy: text('created_by'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_customer_collections_org_customer').on(
+      table.organizationId,
+      table.customerId,
+      table.collectedAt,
+    ),
+    check('customer_collections_amount_chk', sql`${table.amountMinor} > 0`),
+    check(
+      'customer_collections_method_chk',
+      sql`${table.method} IN ('cash', 'card', 'bank_transfer')`,
+    ),
+  ],
+);
+
+export const financeEntries = sqliteTable(
+  'finance_entries',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    entryType: text('entry_type', { enum: FINANCE_ENTRY_TYPES }).notNull(),
+    category: text('category').notNull(),
+    amountMinor: integer('amount_minor').notNull(),
+    method: text('method', { enum: FINANCE_PAYMENT_METHODS }).notNull(),
+    note: text('note'),
+    occurredAt: integer('occurred_at').notNull(),
+    createdBy: text('created_by'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_finance_entries_org_occurred').on(table.organizationId, table.occurredAt),
+    index('idx_finance_entries_org_type').on(table.organizationId, table.entryType, table.occurredAt),
+    check('finance_entries_type_chk', sql`${table.entryType} IN ('income', 'expense')`),
+    check('finance_entries_amount_chk', sql`${table.amountMinor} > 0`),
+    check(
+      'finance_entries_method_chk',
+      sql`${table.method} IN ('cash', 'card', 'bank_transfer')`,
     ),
   ],
 );
