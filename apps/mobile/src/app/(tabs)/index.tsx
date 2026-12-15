@@ -106,6 +106,11 @@ export default function DashboardScreen() {
           variant="primary"
           onPress={() => router.push('/(tabs)/reports')}
         />
+        <Button
+          label="AI İş Asistanına Sor"
+          variant="secondary"
+          onPress={() => router.push('/ai')}
+        />
       </View>
     </Screen>
   );

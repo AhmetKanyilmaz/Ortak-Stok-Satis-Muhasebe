@@ -196,3 +196,22 @@ checkpoint; continuous implementation without per-checkpoint approval.
 
 - Live Turkish UI wired via `FinanceProvider` in `_layout.tsx`: `Panel` (`(tabs)/index.tsx`), `Raporlar` (`(tabs)/reports.tsx` with `Günlük`/`Haftalık`/`Aylık`, native bar chart, top products, inventory valuation, payables/receivables), `Finans ve Kasa` (`/finance`), `Müşteriler ve Veresiye` (`/customers`, `/customers/[customerId]`), and customer selection on `Veresiye` POS checkout (`pos-sale-screen.tsx`).
 - Untouched per instructions: `with-windows-ndk-cxx-shared.js`, `supabase/config.jsonc`, `000001`..`000005`, `0000`..`0003`, `money.ts`, `quantity.ts`, `valuation.ts`, and `.agents/skills/` (49 skills).
+
+## FT-08 AI Business Assistant (2026-12-15) — PASS
+
+**Verified checks**
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Server migration | `npx supabase migration up --local` + `psql` apply | **PASS** — `20261215000007_ft08_ai_analytics_rpcs.sql` applied on `127.0.0.1:56322` (`ai_get_sales_and_profit_summary`, `ai_get_top_selling_products`, `ai_get_critical_stock_and_reorders`, `ai_get_supplier_price_comparison`, all `SECURITY INVOKER` + `is_active_org_member` check) |
+| Live RPC & Tenant Isolation | `pnpm test` (`ai-analytics-rpcs.test.ts`) | **PASS** — verified exact revenue/COGS/gross profit/net result, top products, critical stock reorder + cheapest supplier, price comparison for Tenant A, and `42501 FORBIDDEN` rejection for Tenant B across all 4 RPCs |
+| Gateway validation & Mock-Honesty | `pnpm test` (`ai-gateway-validation.test.ts`) | **PASS** — verified `aiQuestionInputSchema` (max 500 chars, UUID), `parseAiAssistantResponse` Zod validation, session check, and explicit `isMock: true` honesty flag |
+| Typecheck | `pnpm typecheck` | **PASS** (exit 0) |
+| Lint | `pnpm lint` | **PASS** (exit 0, 0 errors, 0 warnings) |
+| Full test suite | `pnpm test` | **PASS** — 19 suites, 61/61 tests passed in `35.404 s` |
+
+**Scope & safety notes**
+
+- Provider-independent Edge Function (`supabase/functions/ai-assistant/`) supports `gemini`, `openai`, `deepseek`, `openrouter`, `groq`, and `mock`.
+- **LLM API Honesty Note:** No live external LLM API key is configured in the local environment; therefore external LLM HTTP calls were NOT executed and the Edge Function defaults to deterministic `mock` mode (`isMock: true`) clearly badged as *"Test Modu (Canlı LLM bağlı değil)"* in the mobile UI (`apps/mobile/src/app/ai/index.tsx`).
+- Untouched per instructions: `with-windows-ndk-cxx-shared.js`, `supabase/config.jsonc`, `000001`..`000006`, `0000`..`0004`, `money.ts`, `quantity.ts`, `valuation.ts`, and `.agents/skills/` (49 skills).

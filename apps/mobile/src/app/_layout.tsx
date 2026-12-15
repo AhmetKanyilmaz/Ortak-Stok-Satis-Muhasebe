@@ -16,6 +16,11 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import {
+  type AiAssistantGateway,
+  AiProvider,
+  SupabaseAiGateway,
+} from '@/features/ai';
+import {
   AuthSessionProvider,
   type AuthStore,
   createAuthSessionStore,
@@ -87,6 +92,7 @@ type BootState =
       readonly supplierRepositories: SupplierRepositories;
       readonly customerRepository: CustomerRepository;
       readonly financeRepository: FinanceRepository;
+      readonly aiGateway: AiAssistantGateway;
       readonly syncEngine: SyncEngine;
       readonly outboxRepo: SyncOutboxRepository;
     };
@@ -153,6 +159,7 @@ function RootNavigationGuard() {
       <Stack.Screen name="finance/index" />
       <Stack.Screen name="customers/index" />
       <Stack.Screen name="customers/[customerId]" />
+      <Stack.Screen name="ai/index" />
       <Stack.Screen name="sync/index" />
     </Stack>
   );
@@ -198,6 +205,7 @@ async function performApplicationBoot(): Promise<BootState> {
     };
     const customerRepository: CustomerRepository = new DrizzleCustomerRepository(db);
     const financeRepository: FinanceRepository = new DrizzleFinanceRepository(db);
+    const aiGateway: AiAssistantGateway = new SupabaseAiGateway(supabaseClient);
     const outboxRepo: SyncOutboxRepository = new DrizzleSyncOutboxRepository(db);
     const syncEngine = new SyncEngine({
       outboxRepo,
@@ -216,6 +224,7 @@ async function performApplicationBoot(): Promise<BootState> {
       supplierRepositories,
       customerRepository,
       financeRepository,
+      aiGateway,
       syncEngine,
       outboxRepo,
     };
@@ -296,11 +305,13 @@ export default function RootLayout() {
                         <FinanceProvider
                           customerRepository={bootState.customerRepository}
                           financeRepository={bootState.financeRepository}>
-                          <SyncProvider
-                            syncEngine={bootState.syncEngine}
-                            outboxRepo={bootState.outboxRepo}>
-                            <RootNavigationGuard />
-                          </SyncProvider>
+                          <AiProvider gateway={bootState.aiGateway}>
+                            <SyncProvider
+                              syncEngine={bootState.syncEngine}
+                              outboxRepo={bootState.outboxRepo}>
+                              <RootNavigationGuard />
+                            </SyncProvider>
+                          </AiProvider>
                         </FinanceProvider>
                       </SupplierProvider>
                     </PosProvider>

@@ -173,6 +173,14 @@ export default function MoreScreen() {
           }}
         />
         <Button
+          label="AI İş Asistanı"
+          variant="secondary"
+          disabled={isSubmitting}
+          onPress={() => {
+            router.push('/ai');
+          }}
+        />
+        <Button
           label="Senkronizasyon Kuyruğu"
           variant="secondary"
           disabled={isSubmitting}
