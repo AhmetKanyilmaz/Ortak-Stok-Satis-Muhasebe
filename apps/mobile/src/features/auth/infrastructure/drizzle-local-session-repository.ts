@@ -15,10 +15,16 @@ import {
   organizationMembers,
   organizations,
   products,
+  productSuppliers,
+  purchaseOrderItems,
+  purchaseOrders,
+  purchasePriceHistory,
   saleItems,
   salePayments,
   sales,
   stockMovements,
+  supplierPayments,
+  suppliers,
   syncOutbox,
 } from '@/shared/infrastructure/db/schema';
 
@@ -234,6 +240,12 @@ export class DrizzleLocalSessionRepository implements LocalSessionRepository {
 
   purgeAllTenantData(): void {
     this.db.transaction((tx) => {
+      tx.delete(supplierPayments).run();
+      tx.delete(purchasePriceHistory).run();
+      tx.delete(purchaseOrderItems).run();
+      tx.delete(purchaseOrders).run();
+      tx.delete(productSuppliers).run();
+      tx.delete(suppliers).run();
       tx.delete(salePayments).run();
       tx.delete(saleItems).run();
       tx.delete(sales).run();

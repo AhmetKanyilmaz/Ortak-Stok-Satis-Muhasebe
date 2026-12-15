@@ -140,3 +140,22 @@ checkpoint; continuous implementation without per-checkpoint approval.
 - `PosSaleScreen` (`(tabs)/sale.tsx`) supports offline barcode scan, product search, +/- quantity stepper, cart discount, cash/card/credit payment recording with change calculation, and non-fiscal "Satış Tamamlandı — İşlem Özeti" banner.
 - `StockMovementsScreen`, `SalesHistoryScreen`, `SaleDetailScreen` ("İade Al"), and `ProductsListScreen` stock/critical/out-of-stock badges are wired via Clean Architecture providers in `_layout.tsx`.
 - Untouched per instructions: `with-windows-ndk-cxx-shared.js`, `supabase/config.jsonc`, `20261215000001`/`000002`, `0000`/`0001`, `money.ts`, `quantity.ts`, and `.agents/skills/` (49 skills).
+
+## FT-05 Suppliers (2026-12-15) — PASS
+
+**Verified checks**
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Server migration | `npx supabase migration up` + `npx supabase migration list` | **PASS** — `20261215000004_ft05_suppliers.sql` applied on `127.0.0.1:56322` (`suppliers`, `product_suppliers`, `purchase_orders`, `purchase_order_items`, `purchase_price_history`, `supplier_payments`, 4-verb `FORCE ROW LEVEL SECURITY`, append-only history/payments) |
+| Drizzle SQLite generation | `pnpm --filter mobile db:generate` | **PASS** — generated incremental `0003_absent_shadow_king.sql` (`0000`..`0002` untouched) |
+| Atomic receipt & analytics | `pnpm test` (`suppliers-receipt-and-analytics.test.ts`) | **PASS** — verified atomic `receivePurchaseOrderItems` (`stock_in`, `recalculateMovingWeightedAverageCost`, `purchase_price_history`, `product_suppliers`, supplier debt, `purchase_order.receive` outbox), `recordSupplierPayment` debt reduction, `compareSupplierPricesForProduct`, and `suggestReorderQuantities` |
+| Suppliers RLS isolation (`T-09`) | `pnpm test` (`suppliers-rls-isolation.test.ts`) | **PASS** — live probe against `127.0.0.1:56321` proved Tenant A cannot read/write/mutate Tenant B's `suppliers`, `purchase_orders`, or `supplier_payments`, and append-only prevents `supplier_payments` delete |
+| Typecheck | `pnpm typecheck` | **PASS** (exit 0) |
+| Lint | `pnpm lint` | **PASS** (exit 0, 0 errors, 0 warnings) |
+| Full test suite | `pnpm test` | **PASS** — 13 suites, 53/53 tests passed in `38.26 s` |
+
+**Scope & safety notes**
+
+- Turkish screens (`SuppliersListScreen`, `SupplierFormScreen`, `SupplierDetailScreen`, `PurchaseOrdersScreen` with reorder suggestions & price comparison, `PurchaseOrderDetailScreen` with "Mal Kabulü Onayla") are wired via `SupplierProvider` in `_layout.tsx` and linked from `Diğer` (`more.tsx`).
+- Untouched per instructions: `with-windows-ndk-cxx-shared.js`, `supabase/config.jsonc`, `000001`..`000003`, `0000`..`0002`, `money.ts`, `quantity.ts`, `valuation.ts`, and `.agents/skills/` (49 skills).

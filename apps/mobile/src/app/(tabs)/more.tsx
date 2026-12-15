@@ -140,6 +140,22 @@ export default function MoreScreen() {
             router.push('/sales/history');
           }}
         />
+        <Button
+          label="Tedarikçiler"
+          variant="secondary"
+          disabled={isSubmitting}
+          onPress={() => {
+            router.push('/suppliers');
+          }}
+        />
+        <Button
+          label="Satın Alma Siparişleri"
+          variant="secondary"
+          disabled={isSubmitting}
+          onPress={() => {
+            router.push('/suppliers/orders');
+          }}
+        />
       </View>
 
       <Text variant="heading" className="mb-2">

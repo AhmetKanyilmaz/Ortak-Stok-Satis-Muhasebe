@@ -42,6 +42,12 @@ import {
   PosProvider,
   type PosRepository,
 } from '@/features/pos';
+import {
+  DrizzlePurchaseOrderRepository,
+  DrizzleSupplierRepository,
+  SupplierProvider,
+  type SupplierRepositories,
+} from '@/features/suppliers';
 import { createPreMigrationSqliteBackup } from '@/shared/infrastructure/db/backup';
 import { getOrOpenLocalDatabase } from '@/shared/infrastructure/db/client';
 import { runStartupMigrations } from '@/shared/infrastructure/db/migration-runner';
@@ -64,6 +70,7 @@ type BootState =
       readonly inventoryRepository: InventoryRepository;
       readonly posRepository: PosRepository;
       readonly cartStore: CartStore;
+      readonly supplierRepositories: SupplierRepositories;
     };
 
 function StartupLoadingGate({ label }: { readonly label: string }) {
@@ -120,6 +127,11 @@ function RootNavigationGuard() {
       <Stack.Screen name="inventory/movements" />
       <Stack.Screen name="sales/history" />
       <Stack.Screen name="sales/[saleId]" />
+      <Stack.Screen name="suppliers/index" />
+      <Stack.Screen name="suppliers/form" />
+      <Stack.Screen name="suppliers/[supplierId]" />
+      <Stack.Screen name="suppliers/orders" />
+      <Stack.Screen name="suppliers/orders/[orderId]" />
     </Stack>
   );
 }
@@ -158,6 +170,10 @@ async function performApplicationBoot(): Promise<BootState> {
     const inventoryRepository: InventoryRepository = new DrizzleInventoryRepository(db);
     const posRepository: PosRepository = new DrizzlePosRepository(db);
     const cartStore = createCartStore();
+    const supplierRepositories: SupplierRepositories = {
+      supplierRepo: new DrizzleSupplierRepository(db),
+      purchaseOrderRepo: new DrizzlePurchaseOrderRepository(db),
+    };
 
     await SplashScreen.hideAsync();
     void authStore.getState().hydrate();
@@ -168,6 +184,7 @@ async function performApplicationBoot(): Promise<BootState> {
       inventoryRepository,
       posRepository,
       cartStore,
+      supplierRepositories,
     };
   } catch (error) {
     const code = error instanceof Error ? error.name : 'BOOT_INITIALIZATION_ERROR';
@@ -242,7 +259,9 @@ export default function RootLayout() {
                     <PosProvider
                       repository={bootState.posRepository}
                       cartStore={bootState.cartStore}>
-                      <RootNavigationGuard />
+                      <SupplierProvider repositories={bootState.supplierRepositories}>
+                        <RootNavigationGuard />
+                      </SupplierProvider>
                     </PosProvider>
                   </InventoryProvider>
                 </CatalogProvider>

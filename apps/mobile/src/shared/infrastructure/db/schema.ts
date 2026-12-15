@@ -58,6 +58,23 @@ export type SalePaymentMethodRow = (typeof SALE_PAYMENT_METHODS)[number];
 export const PAYMENT_ROW_METHODS = ['cash', 'card', 'credit'] as const;
 export type PaymentRowMethod = (typeof PAYMENT_ROW_METHODS)[number];
 
+export const PURCHASE_ORDER_STATUSES = [
+  'draft',
+  'ordered',
+  'partially_received',
+  'received',
+  'cancelled',
+] as const;
+export type PurchaseOrderStatusRow = (typeof PURCHASE_ORDER_STATUSES)[number];
+
+export const SUPPLIER_PAYMENT_METHODS = [
+  'cash',
+  'bank_transfer',
+  'card',
+  'other',
+] as const;
+export type SupplierPaymentMethodRow = (typeof SUPPLIER_PAYMENT_METHODS)[number];
+
 export const organizations = sqliteTable(
   'organizations',
   {
@@ -381,5 +398,197 @@ export const salePayments = sqliteTable(
     index('idx_sale_payments_org_sale').on(table.organizationId, table.saleId),
     check('sale_payments_method_chk', sql`${table.method} IN ('cash', 'card', 'credit')`),
     check('sale_payments_amount_chk', sql`${table.amountMinor} > 0`),
+  ],
+);
+
+export const suppliers = sqliteTable(
+  'suppliers',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    contactName: text('contact_name'),
+    phone: text('phone'),
+    email: text('email'),
+    taxNumber: text('tax_number'),
+    address: text('address'),
+    note: text('note'),
+    isArchived: integer('is_archived', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_suppliers_org_archived_name').on(
+      table.organizationId,
+      table.isArchived,
+      table.name,
+    ),
+  ],
+);
+
+export const productSuppliers = sqliteTable(
+  'product_suppliers',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    supplierId: text('supplier_id')
+      .notNull()
+      .references(() => suppliers.id, { onDelete: 'cascade' }),
+    supplierSku: text('supplier_sku'),
+    lastPurchasePriceMinor: integer('last_purchase_price_minor').notNull().default(0),
+    leadTimeDays: integer('lead_time_days'),
+    isPreferred: integer('is_preferred', { mode: 'boolean' }).notNull().default(false),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_product_suppliers_org_prod_sup_uniq').on(
+      table.organizationId,
+      table.productId,
+      table.supplierId,
+    ),
+    index('idx_product_suppliers_org_supplier').on(table.organizationId, table.supplierId),
+    check('product_suppliers_price_chk', sql`${table.lastPurchasePriceMinor} >= 0`),
+  ],
+);
+
+export const purchaseOrders = sqliteTable(
+  'purchase_orders',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    supplierId: text('supplier_id')
+      .notNull()
+      .references(() => suppliers.id, { onDelete: 'restrict' }),
+    orderNumber: text('order_number').notNull(),
+    status: text('status', { enum: PURCHASE_ORDER_STATUSES }).notNull().default('ordered'),
+    totalMinor: integer('total_minor').notNull().default(0),
+    note: text('note'),
+    orderedAt: integer('ordered_at'),
+    receivedAt: integer('received_at'),
+    createdBy: text('created_by'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_purchase_orders_org_number_uniq').on(
+      table.organizationId,
+      table.orderNumber,
+    ),
+    index('idx_purchase_orders_org_status_created').on(
+      table.organizationId,
+      table.status,
+      table.createdAt,
+    ),
+    index('idx_purchase_orders_org_supplier').on(
+      table.organizationId,
+      table.supplierId,
+      table.createdAt,
+    ),
+    check(
+      'purchase_orders_status_chk',
+      sql`${table.status} IN ('draft', 'ordered', 'partially_received', 'received', 'cancelled')`,
+    ),
+    check('purchase_orders_total_chk', sql`${table.totalMinor} >= 0`),
+  ],
+);
+
+export const purchaseOrderItems = sqliteTable(
+  'purchase_order_items',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    purchaseOrderId: text('purchase_order_id')
+      .notNull()
+      .references(() => purchaseOrders.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'restrict' }),
+    orderedQuantityMilli: integer('ordered_quantity_milli').notNull(),
+    receivedQuantityMilli: integer('received_quantity_milli').notNull().default(0),
+    unitCostMinor: integer('unit_cost_minor').notNull().default(0),
+    lineTotalMinor: integer('line_total_minor').notNull().default(0),
+  },
+  (table) => [
+    index('idx_purchase_order_items_org_po').on(table.organizationId, table.purchaseOrderId),
+    check('po_items_ordered_qty_chk', sql`${table.orderedQuantityMilli} > 0`),
+    check('po_items_received_qty_chk', sql`${table.receivedQuantityMilli} >= 0`),
+    check('po_items_unit_cost_chk', sql`${table.unitCostMinor} >= 0`),
+    check('po_items_line_total_chk', sql`${table.lineTotalMinor} >= 0`),
+  ],
+);
+
+export const purchasePriceHistory = sqliteTable(
+  'purchase_price_history',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    supplierId: text('supplier_id')
+      .notNull()
+      .references(() => suppliers.id, { onDelete: 'cascade' }),
+    purchaseOrderId: text('purchase_order_id').references(() => purchaseOrders.id, {
+      onDelete: 'set null',
+    }),
+    unitCostMinor: integer('unit_cost_minor').notNull(),
+    quantityMilli: integer('quantity_milli').notNull(),
+    recordedAt: integer('recorded_at').notNull(),
+  },
+  (table) => [
+    index('idx_purchase_price_history_org_prod').on(
+      table.organizationId,
+      table.productId,
+      table.recordedAt,
+    ),
+    check('price_history_unit_cost_chk', sql`${table.unitCostMinor} >= 0`),
+    check('price_history_qty_chk', sql`${table.quantityMilli} > 0`),
+  ],
+);
+
+export const supplierPayments = sqliteTable(
+  'supplier_payments',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    supplierId: text('supplier_id')
+      .notNull()
+      .references(() => suppliers.id, { onDelete: 'restrict' }),
+    purchaseOrderId: text('purchase_order_id').references(() => purchaseOrders.id, {
+      onDelete: 'set null',
+    }),
+    amountMinor: integer('amount_minor').notNull(),
+    method: text('method', { enum: SUPPLIER_PAYMENT_METHODS }).notNull(),
+    note: text('note'),
+    paidAt: integer('paid_at').notNull(),
+    createdBy: text('created_by'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('idx_supplier_payments_org_supplier').on(
+      table.organizationId,
+      table.supplierId,
+      table.paidAt,
+    ),
+    check('supplier_payments_amount_chk', sql`${table.amountMinor} > 0`),
+    check(
+      'supplier_payments_method_chk',
+      sql`${table.method} IN ('cash', 'bank_transfer', 'card', 'other')`,
+    ),
   ],
 );
