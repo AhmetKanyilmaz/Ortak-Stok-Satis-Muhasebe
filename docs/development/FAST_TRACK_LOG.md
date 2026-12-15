@@ -215,3 +215,23 @@ checkpoint; continuous implementation without per-checkpoint approval.
 - Provider-independent Edge Function (`supabase/functions/ai-assistant/`) supports `gemini`, `openai`, `deepseek`, `openrouter`, `groq`, and `mock`.
 - **LLM API Honesty Note:** No live external LLM API key is configured in the local environment; therefore external LLM HTTP calls were NOT executed and the Edge Function defaults to deterministic `mock` mode (`isMock: true`) clearly badged as *"Test Modu (Canlı LLM bağlı değil)"* in the mobile UI (`apps/mobile/src/app/ai/index.tsx`).
 - Untouched per instructions: `with-windows-ndk-cxx-shared.js`, `supabase/config.jsonc`, `000001`..`000006`, `0000`..`0004`, `money.ts`, `quantity.ts`, `valuation.ts`, and `.agents/skills/` (49 skills).
+
+## FT-09 Quality, Security & UI Polish (2026-12-15) — PASS
+
+**Verified checks**
+
+| Check | Command | Result |
+| --- | --- | --- |
+| UI/UX & Accessibility Polish | `button.tsx`, `more.tsx` | **PASS** — added default `accessibilityLabel` + `accessibilityState` on shared `Button`, replaced internal checkpoint labels in `Diğer` (`more.tsx`) with Turkish status labels, verified semantic Light/Dark tokens across screens |
+| Secret & `service_role` scan | `Select-String` over `apps/mobile/src` | **PASS** — 0 leaked API keys or `service_role` tokens in client code (only guard error text in `supabase/client.ts`) |
+| Expo Doctor | `npx expo-doctor` (`apps/mobile`) | **PASS** — `20/20 checks passed. No issues detected!` |
+| Typecheck | `pnpm typecheck` | **PASS** (exit 0) |
+| Lint | `pnpm lint` | **PASS** (exit 0, 0 errors, 0 warnings) |
+| Full test suite | `pnpm test` | **PASS** — 19 suites, 61/61 tests passed in `40.826 s` |
+| Android Debug Build & Emulator Smoke | `expo export:embed` + `gradlew.bat assembleDebug` + `adb -s emulator-5554 install -r` + `uiautomator dump` + `logcat` | **PASS** — `BUILD SUCCESSFUL in 1m 20s` (4542 JS modules bundled), installed on `emulator-5554` (`Pixel` AVD), startup SQLite migrations (`0000`..`0004`) completed, `Giriş Yap` screen rendered cleanly with zero native/JS crash or redbox |
+
+**Scope & honesty notes**
+
+- `gradlew.bat assembleRelease` hit Windows MAX_PATH (`Filename longer than 260 characters`) in `apps/mobile/.cxx/RelWithDebInfo/.../RNGestureHandlerDetectorShadowNode.cpp.o` — debug APK with embedded JS bundle (`app-debug.apk`) built and passed emulator smoke test; release packaging/short-path build will be handled in FT-10.
+- No physical Android device was connected via USB; physical device testing remains pending for FT-10 / user verification.
+- Untouched per instructions: `with-windows-ndk-cxx-shared.js`, `supabase/config.jsonc`, `000001`..`000007`, `0000`..`0004`, `money.ts`, `quantity.ts`, `valuation.ts`, and `.agents/skills/` (49 skills).

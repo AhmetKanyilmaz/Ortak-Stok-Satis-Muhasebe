@@ -9,6 +9,7 @@ export interface ButtonProps {
   readonly disabled?: boolean;
   readonly loading?: boolean;
   readonly icon?: ReactNode;
+  readonly accessibilityLabel?: string;
 }
 
 const base = 'min-h-[48px] flex-row items-center justify-center rounded-md px-4';
@@ -38,11 +39,13 @@ export function Button({
   disabled = false,
   loading = false,
   icon,
+  accessibilityLabel,
 }: ButtonProps) {
   const isDisabled = disabled || loading;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
       onPress={onPress}

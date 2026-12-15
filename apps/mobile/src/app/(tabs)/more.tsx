@@ -7,12 +7,11 @@ import { Screen } from '@/shared/ui/screen';
 import { Text } from '@/shared/ui/text';
 
 const items = [
-  { key: 'suppliers', label: 'Tedarikçiler', checkpoint: 'FT-05' },
-  { key: 'customers', label: 'Müşteriler ve cariler', checkpoint: 'FT-07' },
-  { key: 'finance', label: 'Finans ve kasa', checkpoint: 'FT-07' },
-  { key: 'assistant', label: 'AI iş asistanı', checkpoint: 'FT-08' },
-  { key: 'sync', label: 'Senkronizasyon', checkpoint: 'FT-06' },
-  { key: 'settings', label: 'Ayarlar', checkpoint: 'FT-09' },
+  { key: 'suppliers', label: 'Tedarikçiler ve satın alma', status: 'Aktif' },
+  { key: 'customers', label: 'Müşteriler ve veresiye', status: 'Aktif' },
+  { key: 'finance', label: 'Finans ve nakit kasa', status: 'Aktif' },
+  { key: 'assistant', label: 'AI iş asistanı', status: 'Aktif' },
+  { key: 'sync', label: 'Çevrimdışı senkronizasyon', status: 'Aktif' },
 ];
 
 /** "More" hub: active business context, organization switcher, modules and sign-out. */
@@ -202,7 +201,7 @@ export default function MoreScreen() {
             }`}>
             <Text variant="body">{item.label}</Text>
             <Text variant="caption" muted>
-              {item.checkpoint}
+              {item.status}
             </Text>
           </View>
         ))}
