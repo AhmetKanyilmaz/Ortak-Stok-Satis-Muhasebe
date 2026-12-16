@@ -126,12 +126,43 @@ function getDefaultGoogleOAuthDriver(): GoogleOAuthDriver {
     openAuthSession: async (url: string, redirectUrl: string) => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const WebBrowser = require('expo-web-browser') as {
+        maybeCompleteAuthSession?: () => void;
         openAuthSessionAsync: (
           authUrl: string,
           returnUrl: string,
         ) => Promise<{ type: string; url?: string }>;
       };
-      return WebBrowser.openAuthSessionAsync(url, redirectUrl);
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { Linking } = require('react-native') as {
+        Linking: {
+          addEventListener: (
+            type: 'url',
+            handler: (event: { url: string }) => void,
+          ) => { remove: () => void };
+        };
+      };
+
+      WebBrowser.maybeCompleteAuthSession?.();
+
+      let capturedCallbackUrl: string | undefined;
+      const subscription = Linking.addEventListener('url', (event) => {
+        if (event.url && event.url.startsWith(redirectUrl)) {
+          capturedCallbackUrl = event.url;
+        }
+      });
+
+      try {
+        const result = await WebBrowser.openAuthSessionAsync(url, redirectUrl);
+        if (result.type === 'success' && result.url) {
+          return result;
+        }
+        if (capturedCallbackUrl) {
+          return { type: 'success', url: capturedCallbackUrl };
+        }
+        return result;
+      } finally {
+        subscription.remove();
+      }
     },
   };
 }
