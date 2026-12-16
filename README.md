@@ -1,5 +1,8 @@
 # Ortak — Esnaf ve Küçük İşletmeler İçin Çevrimdışı Öncelikli Stok, POS, Veresiye ve Finans Yönetimi
 
+> **Android APK İndir (`v1.0.0`):** [ortak-android-release-v1.0.0.zip (APK)](https://github.com/AhmetKanyilmaz/Ortak-Stok-Satis-Muhasebe/releases/download/v1.0.0/ortak-android-release-v1.0.0.zip) · [Sürüm Sayfası](https://github.com/AhmetKanyilmaz/Ortak-Stok-Satis-Muhasebe/releases/tag/v1.0.0)  
+> İndirdiğiniz `.zip` arşivini açıp içindeki `ortak-android-release.apk` dosyasını Android cihazınıza doğrudan kurabilirsiniz.
+
 **Ortak**; market, bakkal, büfe ve küçük perakende işletmeleri için geliştirilmiş, çevrimdışı öncelikli (offline-first) çalışan mobil stok, hızlı satış (POS), veresiye takibi, finans/raporlama ve yapay zekâ destekli iş asistanı (`Ortak Asistan`) uygulamasıdır.
 
 İnternet bağlantısı kesildiğinde dahi yerel **SQLite** veritabanı ve **senkronizasyon kuyruğu (`sync_outbox`)** üzerinden tüm satış, stok ve veresiye işlemlerini kesintisiz sürdürür; bağlantı sağlandığında **Supabase Cloud (`eu-central-1`)** ile güvenli biçimde eşitlenir.
