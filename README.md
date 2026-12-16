@@ -1,47 +1,86 @@
 # Ortak — Esnaf ve Küçük İşletmeler İçin Çevrimdışı Öncelikli Stok, POS, Veresiye ve Finans Yönetimi
 
-> **Android APK İndir (`v1.0.0`):** [ortak-android-release-v1.0.0.zip (APK)](https://github.com/AhmetKanyilmaz/Ortak-Stok-Satis-Muhasebe/releases/download/v1.0.0/ortak-android-release-v1.0.0.zip) · [Sürüm Sayfası](https://github.com/AhmetKanyilmaz/Ortak-Stok-Satis-Muhasebe/releases/tag/v1.0.0)  
-> İndirdiğiniz `.zip` arşivini açıp içindeki `ortak-android-release.apk` dosyasını Android cihazınıza doğrudan kurabilirsiniz.
+Esnaf ve küçük perakende işletmeleri için yerel **SQLite + `sync_outbox`** ile çevrimdışı öncelikli çalışan, **Supabase Cloud (`eu-central-1`)** ile senkronize olan mobil stok, hızlı satış (POS), veresiye defteri, finans/raporlama ve yapay zekâ destekli iş asistanı (`Ortak Asistan`) uygulaması.
 
-**Ortak**; market, bakkal, büfe ve küçük perakende işletmeleri için geliştirilmiş, çevrimdışı öncelikli (offline-first) çalışan mobil stok, hızlı satış (POS), veresiye takibi, finans/raporlama ve yapay zekâ destekli iş asistanı (`Ortak Asistan`) uygulamasıdır.
+## Güncel Android Sürümü (APK .zip İndirme)
 
-İnternet bağlantısı kesildiğinde dahi yerel **SQLite** veritabanı ve **senkronizasyon kuyruğu (`sync_outbox`)** üzerinden tüm satış, stok ve veresiye işlemlerini kesintisiz sürdürür; bağlantı sağlandığında **Supabase Cloud (`eu-central-1`)** ile güvenli biçimde eşitlenir.
+- **Son Sürüm:** `v1.0.3` (`versionCode: 3`) — **Ortak** uygulama adı, **Ortak** logosu ve `ortak://auth/callback` Google OAuth derin bağlantı düzeltmeleri dahil
+- **Sürüm Sayfası:** [GitHub Releases — Ortak v1.0.3](https://github.com/AhmetKanyilmaz/Ortak-Stok-Satis-Muhasebe/releases/tag/v1.0.3)
+- **Doğrudan `.zip` İndirme:** [ortak-android-release-v1.0.3.zip](https://github.com/AhmetKanyilmaz/Ortak-Stok-Satis-Muhasebe/releases/download/v1.0.3/ortak-android-release-v1.0.3.zip)
+
+### Kurulum Adımları
+1. Yukarıdaki bağlantıdan `ortak-android-release-v1.0.3.zip` arşivini Android cihazınıza indirin.
+2. Arşivi açarak içindeki `ortak-android-release.apk` dosyasını çıkarın.
+3. Cihazınızda daha eski bir sürüm yüklüyse çakışma yaşamamak için önce eski uygulamayı kaldırın, ardından `ortak-android-release.apk` dosyasını açıp **Ortak** uygulamasını kurun.
+
+> **Not:** `dist/` klasöründeki `.apk` ve `.zip` ikili (binary) dosyaları `.gitignore` ile sürüm kontrolü dışında tutulur; güncel kurulum paketleri yalnızca GitHub Releases üzerinden sunulur.
 
 ---
 
-## Temel Özellikler
+## Uygulama İçi Görseller ve Mockuplar
 
-### Ürün ve Barkod Yönetimi
-- **Kamera ile Hızlı Barkod Okuma:** `EAN-13`, `EAN-8`, `UPC-A`, `UPC-E` ve `Code-128` desteği, mükerrer okuma koruması, sesli geri bildirim ve manuel barkod girişi.
-- **Başlangıç Stoğu ve Esnek KDV:** Yeni ürün eklerken isteğe bağlı başlangıç stoğu tanımlama, hazır KDV seçeneklerinin (`%0`, `%1`, `%10`, `%20`) yanında `0..100` arası özel KDV oranı desteği.
-- **Kesin Finansal Matematik:** Kuruş tabanlı tamsayı (`BigInt`) ve 3 ondalıklı miktar (`MilliQuantity`) aritmetiği ile kayan nokta hatası olmadan **hareketli ağırlıklı ortalama maliyet** hesaplama.
-- **Kritik ve Biten Stok Uyarıları:** Ana ekranda (`Panel`) stoğu `0` olan (**Tükendi**) ve asgari seviye altındaki (**Kritik**) ürünlerin öncelikli gösterimi ve tek dokunuşla stok girişi.
+### 1. Stok ve İşletme Yönetimi
+Ürün kataloğu, barkod ve SKU araması, kritik stok uyarıları ve aktif işletme menüsü üzerinden tüm modüllere tek noktadan erişim.
 
-### Hızlı Satış (POS), Veresiye ve İade
-- **Tek Elle Hızlı Satış:** Sepet açıkken ve kamera aktifken dahi erişilebilen yapışkan **Ödemeye Geç** çubuğu, anlık nakit para üstü hesabı, **Nakit**, **Kart** ve **Veresiye** ödeme seçenekleri.
-- **Kalem Kalem Veresiye ve Tahsilat Takibi:** Veresiye satışlarda mevcut müşteri seçimi veya otomatik müşteri kartı oluşturma; müşteri detayında **satılan ürünlerin kalem kalem dökümü**, kısmi veya tam tahsilat kaydı ve anlık **Müşteri Alacakları** güncellemesi.
-- **Değişmez Satış Kaydı ve İade:** Tamamlanmış satışlar silinmeden kısmi veya tam **İade Al** işlemi; stoğun otomatik geri artması, kâr/ciro ve müşteri bakiyesinin doğru güncellenmesi.
-- **Finans, Kasa ve KDV Özeti:** Günlük, haftalık ve aylık dönem raporları, ödeme yöntemi dağılımı, net nakit kasa hareketleri ve iç yüzde yöntemiyle bilgilendirme amaçlı **KDV Özeti (Tahmini)** kartı.
-- **Tedarikçi ve Mal Kabul:** Tedarikçi borç takibi, ürün-tedarikçi fiyat karşılaştırması, sipariş önerileri ve atomik mal kabul akışı.
+![Ortak — Stok ve İşletme Yönetimi](docs/screenshots/01-stok-ve-isletme.jpg)
 
-### Çevrimdışı Senkronizasyon, Güvenlik ve Ortak Asistan
-- **İdempotent Çevrimdışı Senkronizasyon:** Yerel SQLite üzerinde atomik `sync_outbox` kaydı ve sunucu tarafında `processed_operations` tablosu ile tekrarlı gönderimlerde çift kayıt oluşmasını engelleyen **idempotent** `apply_sync_operation` RPC mimarisi.
-- **Çok Kiracılı Güvenlik (RLS):** Tüm Supabase tablolarında `ENABLE` ve `FORCE ROW LEVEL SECURITY` politikaları ile işletmeler arası tam veri izolasyonu.
-- **Google ile Giriş (PKCE) ve İşletme Kurulumu:** E-posta/şifre girişine ek olarak `expo-web-browser` ve `expo-auth-session` tabanlı **Google ile Giriş (PKCE)** desteği; ilk kez giriş yapan Google kullanıcıları için tek adımlı **İşletmenizi Oluşturun** yönlendirmesi.
-- **Ortak Asistan:** Yetkilendirilmiş, salt okunur deterministik iş analitiği araçlarıyla çalışan asistan. Sunucu veya Edge Function erişilemediğinde otomatik olarak yerel SQLite üzerinden dürüst etiketli (**Yerel Veri Özeti**) deterministik yanıt üretir.
+### 2. Barkodla Hızlı Satış (POS)
+Kamera ile `EAN-13`, `EAN-8`, `UPC-A`, `UPC-E` ve `Code-128` barkod okutma, manuel barkod girişi, sepet açıkken ve kamera aktifken dahi erişilebilen yapışkan **Ödemeye Geç** çubuğu.
+
+![Ortak — Barkodla Hızlı Satış](docs/screenshots/07-barkod-hizli-satis.jpg)
+
+### 3. Satış Yönetimi ve İade
+Tamamlanan satışların değişmez geçmişi, ödeme yöntemi özeti ve ürün bazlı kısmi/tam **İade Al** işlemleri.
+
+![Ortak — Satış Yönetimi ve İade](docs/screenshots/02-satis-yonetimi.jpg)
+
+### 4. Finans, Kasa ve Raporlar
+Günlük, haftalık ve aylık dönem cirosu, brüt kâr, ödeme yöntemi dağılımı, net nakit kasa takibi ve bilgilendirme amaçlı iç yüzde **KDV Özeti (Tahmini)** kartı.
+
+![Ortak — Finans ve Raporlar](docs/screenshots/03-finans-ve-raporlar.jpg)
+
+### 5. Tedarik Yönetimi ve Mal Kabul
+Tedarikçi cari borç özeti, ürün-tedarikçi fiyat karşılaştırması, kritik stoktan otomatik sipariş önerileri ve atomik mal kabul akışı.
+
+![Ortak — Tedarik Yönetimi](docs/screenshots/04-tedarik-yonetimi.jpg)
+
+### 6. Müşteriler, Veresiye Defteri ve Ödeme Geçmişi
+Müşteri bazlı veresiye bakiyeleri, kalem kalem satılan ürün dökümü, kısmi/tam tahsilat kayıtları ve ödeme geçmişi.
+
+![Ortak — Cari Hesaplar ve Veresiye](docs/screenshots/05-cari-hesaplar.jpg)
+
+### 7. Ortak Asistan (Yapay Zekâ İş Asistanı)
+Yetkilendirilmiş deterministik iş analitiği araçlarıyla satış, ürün ve kârlılık sorularını Türkçe yanıtlayan asistan (`Test Modu` ve sunucu bağlantısı olmadığında yerel SQLite özeti desteği).
+
+![Ortak — Ortak Asistan](docs/screenshots/06-ortak-asistan.jpg)
+
+---
+
+## Temel Özellikler ve Mimari
+
+### Çevrimdışı Öncelikli Veri ve Finansal Doğruluk
+- **Yerel SQLite + Drizzle ORM:** Tüm ürün, stok, satış, veresiye ve kasa işlemleri WAL modundaki yerel SQLite veritabanına yazılır; internet yokken dahi tam hızda çalışır.
+- **İdempotent Senkronizasyon (`sync_outbox`):** Her yazma işlemi aynı yerel transaction içinde `sync_outbox` kuyruğuna eklenir. Sunucu tarafında `apply_sync_operation` RPC'si ve `processed_operations` tablosu ile tekrarlı gönderimlerde çift kayıt oluşması önlenir.
+- **Kesin Kuruş Aritmetiği:** Fiyat ve maliyet hesaplarında kayan nokta (`float`) kullanılmaz; kuruş tabanlı tamsayı (`BigInt`) ve 3 ondalıklı miktar (`MilliQuantity`) ile hareketli ağırlıklı ortalama maliyet hesaplanır.
+- **Esnek KDV ve Başlangıç Stoğu:** Yeni ürün eklerken başlangıç stoğu tanımlama, hazır KDV seçeneklerinin (`%0`, `%1`, `%10`, `%20`) yanında `0..100` arası özel KDV oranı desteği.
+
+### Güvenlik, Kimlik Doğrulama ve Ortak Asistan
+- **Çok Kiracılı İzolasyon (RLS):** Tüm Supabase Cloud (`eu-central-1`) tablolarında `ENABLE` ve `FORCE ROW LEVEL SECURITY` politikaları ile işletmeler arası tam veri izolasyonu sağlanır.
+- **Google ile Giriş (PKCE):** E-posta/şifre girişine ek olarak `ortak://auth/callback` derin bağlantısı ile **Google OAuth PKCE** desteği sunar; ilk kez giriş yapan kullanıcıları tek adımlı **İşletmenizi Oluşturun** ekranına yönlendirir.
+- **Ortak Asistan (`ai-assistant` Edge Function):** LLM'in ham finansal hesap yapmasına veya doğrudan SQL çalıştırmasına izin verilmez; tüm sayılar salt okunur deterministik RPC'lerden gelir. Sunucu erişilemezse yerel SQLite üzerinden dürüst etiketli (**Yerel Veri Özeti**) yanıt üretilir.
 
 ---
 
 ## Teknoloji Yığını
 
-- **Mobil Uygulama:** React Native, Expo (Expo Router), TypeScript, NativeWind, TanStack Query, Zustand, React Hook Form + Zod
-- **Yerel Veritabanı:** `expo-sqlite` + Drizzle ORM (WAL modu ve başlangıç migration kapısı)
-- **Arka Uç ve Bulut:** Supabase Cloud (`eu-central-1`), PostgreSQL + RLS, Supabase Auth (E-posta + Google OAuth PKCE), Supabase Edge Functions
+- **Mobil:** React Native, Expo (Expo Router), TypeScript, NativeWind, TanStack Query, Zustand, React Hook Form + Zod
+- **Yerel Veritabanı:** `expo-sqlite`, Drizzle ORM
+- **Bulut ve Arka Uç:** Supabase Cloud (`eu-central-1`), PostgreSQL + RLS, Supabase Auth (E-posta + Google OAuth PKCE), Supabase Edge Functions
 - **Monorepo ve Kalite:** `pnpm` workspaces, Turborepo, ESLint, Jest, React Native Testing Library
 
 ---
 
-## Kurulum ve Geliştirme
+## Kurulum ve Geliştirme (`apps/mobile`)
 
 ### Gereksinimler
 - Node.js `>= 22.0.0`
@@ -49,18 +88,17 @@
 - Android Studio / Android SDK (yerel Android derlemeleri için)
 
 ### Adımlar
-
 1. **Bağımlılıkları yükleyin:**
    ```bash
    pnpm install
    ```
 
 2. **Ortam değişkenlerini hazırlayın:**
-   `apps/mobile/.env.example` dosyasını referans alarak yerel geliştirme için `apps/mobile/.env.local` dosyasını oluşturun:
+   `apps/mobile/.env.example` dosyasını şablon olarak kullanıp yerel geliştirme için `apps/mobile/.env.local` dosyasını oluşturun:
    ```bash
    cp apps/mobile/.env.example apps/mobile/.env.local
    ```
-   > **Güvenlik Notu:** `apps/mobile/.env.local` ve `apps/mobile/.env.production` dosyaları `.gitignore` kapsamındadır ve asla Git deposuna eklenmemelidir. İstemci tarafında yalnızca `EXPO_PUBLIC_SUPABASE_URL` ve `EXPO_PUBLIC_SUPABASE_ANON_KEY` (publishable/anon anahtar) kullanılır; `service_role` veya LLM API anahtarları mobil uygulamada tutulmaz.
+   > **Güvenlik Notu:** `.env.local` ve `.env.production` dosyaları `.gitignore` kapsamındadır; asla Git deposuna eklenmemelidir. Mobil istemcide yalnızca `EXPO_PUBLIC_SUPABASE_URL` ve `EXPO_PUBLIC_SUPABASE_ANON_KEY` bulunur; `service_role` veya LLM API anahtarları istemci koduna konmaz.
 
 3. **Doğrulama komutlarını çalıştırın:**
    ```bash
@@ -69,26 +107,9 @@
    pnpm test
    ```
 
-4. **Mobil uygulamayı başlatın:**
+4. **Geliştirme sunucusunu başlatın:**
    ```bash
    pnpm --filter mobile start
    ```
 
----
-
-## Sürüm ve APK Notları
-
-- Üretim derlemeleri, canlı Supabase Cloud (`eu-central-1`) ortamına bağlı bağımsız (standalone) Android APK olarak üretilir.
-- `dist/` dizini altındaki `.apk` dosyaları `.gitignore` ile sürüm kontrolü dışında tutulur; APK dağıtımı **GitHub Releases** veya doğrudan cihaz kurulumu üzerinden yapılır.
-- Uygulamadaki satış özetleri ve KDV hesaplamaları işletme içi bilgilendirme amaçlıdır; resmi mali fiş, e-fatura veya resmi KDV beyannamesi yerine geçmez.
-
----
-
-## Uygulama İçi Ekran Görüntüleri
-
-Gerçek ekran görüntüleri yakalandığında `docs/screenshots/` dizini altına aşağıdaki dosya adlarıyla eklenebilir:
-
-| Ana Ekran (Panel) | Hızlı Satış (POS) | Müşteriler ve Veresiye | Ortak Asistan |
-| :---: | :---: | :---: | :---: |
-| ![Panel Ana Ekranı](docs/screenshots/panel.png) | ![Hızlı Satış POS Ekranı](docs/screenshots/pos-satis.png) | ![Müşteriler ve Veresiye Dökümü](docs/screenshots/veresiye.png) | ![Ortak Asistan Sohbet Ekranı](docs/screenshots/ortak-asistan.png) |
-| *Günlük ciro, brüt kâr, net nakit kasa ve biten/kritik stok uyarıları* | *Barkod okutma, yapışkan ödeme çubuğu ve nakit/kart/veresiye tahsilat* | *Kalem kalem veresiye ürün dökümü ve kısmi/tam tahsilat* | *Deterministik iş özeti ve çevrimdışı yerel veri desteği* |
+> **Bilgilendirme:** Uygulamadaki satış özetleri ve KDV hesaplamaları işletme içi takip amaçlıdır; resmi mali fiş, e-fatura veya resmi KDV beyannamesi yerine geçmez.
