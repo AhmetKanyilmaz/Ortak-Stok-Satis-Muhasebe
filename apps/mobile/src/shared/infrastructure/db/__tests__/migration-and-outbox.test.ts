@@ -308,4 +308,52 @@ describe('Local SQLite Startup Migration Runner & Sync Outbox (T-10)', () => {
       handle.close();
     }
   });
+
+  it('upgrades from 0004 to 0005 with existing products and inventory balances without FK errors', async () => {
+    const handle = createInMemoryTestDatabase();
+    try {
+      const upTo0004Bundle: DrizzleMigrationBundle = {
+        journal: {
+          entries: bundledMigrations.journal.entries.slice(0, 5),
+        },
+        migrations: {
+          m0000: bundledMigrations.migrations.m0000 ?? '',
+          m0001: bundledMigrations.migrations.m0001 ?? '',
+          m0002: bundledMigrations.migrations.m0002 ?? '',
+          m0003: bundledMigrations.migrations.m0003 ?? '',
+          m0004: bundledMigrations.migrations.m0004 ?? '',
+        },
+      };
+
+      const step1 = await runStartupMigrations({
+        sqlite: handle.sqlite,
+        db: handle.db,
+        migrations: upTo0004Bundle,
+      });
+      expect(step1.status).toBe('ready');
+
+      const nowMs = 1_765_000_000_000;
+      handle.sqlite.execSync(`
+        INSERT INTO organizations (id, name, currency, timezone, created_at, updated_at)
+        VALUES ('org-upgrade-1', 'Test Market', 'TRY', 'Europe/Istanbul', ${nowMs}, ${nowMs});
+        INSERT INTO products (id, organization_id, name, purchase_price_minor, sale_price_minor, vat_rate_percent, unit, min_stock_milli, is_archived, created_at, updated_at)
+        VALUES ('prod-upgrade-1', 'org-upgrade-1', 'Mevcut Ürün', 1000, 1500, 20, 'piece', 1000, 0, ${nowMs}, ${nowMs});
+        INSERT INTO inventory_balances (organization_id, product_id, current_stock_milli, avg_cost_minor, updated_at)
+        VALUES ('org-upgrade-1', 'prod-upgrade-1', 5000, 1000, ${nowMs});
+      `);
+
+      const step2 = await runStartupMigrations({
+        sqlite: handle.sqlite,
+        db: handle.db,
+      });
+      expect(step2.status).toBe('ready');
+
+      const rows = handle.sqlite.getAllSync<{ id: string; vat_rate_percent: number }>(
+        "SELECT id, vat_rate_percent FROM products WHERE id = 'prod-upgrade-1';",
+      );
+      expect(rows).toEqual([{ id: 'prod-upgrade-1', vat_rate_percent: 20 }]);
+    } finally {
+      handle.close();
+    }
+  });
 });

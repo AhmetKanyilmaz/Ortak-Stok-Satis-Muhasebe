@@ -136,6 +136,9 @@ export async function runStartupMigrations(
   }
 
   try {
+    // SQLite ignores `PRAGMA foreign_keys = OFF` inside a transaction (used by Drizzle migrator),
+    // so toggle it outside the transaction when applying schema-recreate migrations like 0005.
+    options.sqlite.execSync('PRAGMA foreign_keys = OFF;');
     await migrate(options.db, migrationBundle);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
@@ -145,6 +148,12 @@ export async function runStartupMigrations(
       diagnosticCode: 'DRIZZLE_MIGRATE_ERROR',
       technicalDetail: detail,
     };
+  } finally {
+    try {
+      options.sqlite.execSync('PRAGMA foreign_keys = ON;');
+    } catch {
+      // Handled by subsequent PRAGMA foreign_key_check
+    }
   }
 
   try {
