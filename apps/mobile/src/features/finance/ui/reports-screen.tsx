@@ -143,7 +143,7 @@ export function ReportsScreen() {
                 <Text variant="caption" className="text-content-muted">
                   {row.label} (%{row.pct})
                 </Text>
-                <Text variant="caption" className="font-semibold">
+                <Text variant="caption" mono className="font-semibold">
                   {formatMinorMoneyTr(row.amount)}
                 </Text>
               </View>
@@ -175,7 +175,7 @@ export function ReportsScreen() {
                     {formatMinorMoneyTr(item.grossProfitMinor)}
                   </Text>
                 </View>
-                <Text variant="body" className="font-semibold">
+                <Text variant="body" mono className="font-semibold">
                   {formatMinorMoneyTr(item.netRevenueMinor)}
                 </Text>
               </View>
@@ -238,7 +238,7 @@ export function ReportsScreen() {
             <Text variant="body" className="text-content-muted">
               Hesaplanan KDV (Satışlar)
             </Text>
-            <Text variant="body" className="font-semibold">
+            <Text variant="body" mono className="font-semibold">
               {formatMinorMoneyTr(snapshot.vatSummary.outputVatMinor)}
             </Text>
           </View>
@@ -246,7 +246,7 @@ export function ReportsScreen() {
             <Text variant="body" className="text-content-muted">
               İndirilecek KDV (Alışlar)
             </Text>
-            <Text variant="body" className="font-semibold text-primary">
+            <Text variant="body" mono className="font-semibold text-primary">
               {formatMinorMoneyTr(snapshot.vatSummary.inputVatMinor)}
             </Text>
           </View>
@@ -258,6 +258,7 @@ export function ReportsScreen() {
             </Text>
             <Text
               variant="body"
+              mono
               className={`font-semibold ${
                 snapshot.vatSummary.netVatMinor >= 0 ? 'text-warning' : 'text-success'
               }`}

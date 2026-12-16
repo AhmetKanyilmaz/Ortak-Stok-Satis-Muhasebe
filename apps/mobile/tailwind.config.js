@@ -30,6 +30,13 @@ module.exports = {
         // Keep a small neutral ramp for charts only
         neutral: colors.neutral,
       },
+      fontFamily: {
+        sans: ['Inter_400Regular', 'system-ui', 'sans-serif'],
+        medium: ['Inter_500Medium', 'system-ui', 'sans-serif'],
+        semibold: ['Inter_600SemiBold', 'system-ui', 'sans-serif'],
+        heading: ['PlusJakartaSans_700Bold', 'system-ui', 'sans-serif'],
+        mono: ['JetBrainsMono_600SemiBold', 'monospace'],
+      },
       spacing: {
         1: '4px',
         2: '8px',

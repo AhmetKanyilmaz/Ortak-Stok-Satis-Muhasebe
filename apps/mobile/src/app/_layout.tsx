@@ -1,6 +1,14 @@
 import '@/global.css';
 
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+} from '@expo-google-fonts/inter';
+import { JetBrainsMono_600SemiBold } from '@expo-google-fonts/jetbrains-mono';
+import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import {
   DarkTheme,
   DefaultTheme,
@@ -249,6 +257,13 @@ async function performApplicationBoot(): Promise<BootState> {
  */
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  useFonts({
+    PlusJakartaSans_700Bold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    JetBrainsMono_600SemiBold,
+  });
   const [bootState, setBootState] = useState<BootState>({ kind: 'migrating' });
   const [bootAttempt, setBootAttempt] = useState(0);
   const [queryClient] = useState(

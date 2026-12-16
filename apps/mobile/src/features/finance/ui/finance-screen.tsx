@@ -119,7 +119,7 @@ export function FinanceScreen() {
           <Text variant="caption" className="text-content-muted">
             Net Nakit Kasa Bakiyesi
           </Text>
-          <Text variant="display" className="mt-1">
+          <Text variant="display" mono className="mt-1">
             {formatMinorMoneyTr(cashSummary?.netCashBalanceMinor ?? 0)}
           </Text>
           <View className="mt-3 flex-row flex-wrap gap-3 border-t border-border pt-3">
@@ -311,6 +311,7 @@ export function FinanceScreen() {
                   </View>
                   <Text
                     variant="body"
+                    mono
                     className={`font-semibold ${isIncome ? 'text-success' : 'text-danger'}`}
                   >
                     {isIncome ? '+' : '-'}

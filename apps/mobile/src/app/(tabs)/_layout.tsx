@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/shared/ui/text';
 
-const ACTIVE = '#146CDC';
-const INACTIVE = '#8A8F98';
+const ACTIVE = '#1D4ED8';
+const INACTIVE = '#64748B';
 
 /**
  * Bottom navigation (docs/UI_UX.md §3):

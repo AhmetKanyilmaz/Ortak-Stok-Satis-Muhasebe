@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { useAuthSession } from '@/features/auth';
 import {
@@ -13,6 +13,8 @@ import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Screen } from '@/shared/ui/screen';
 import { Text } from '@/shared/ui/text';
+
+const ORTAK_MASCOT = require('../../../../assets/images/ortak-mascot.png') as number;
 
 function currentTimestampMs(): number {
   return Date.now();
@@ -75,17 +77,36 @@ export function AiAssistantScreen() {
 
   if (!activeOrganizationId) {
     return (
-      <Screen title="AI İş Asistanı" subtitle="İşletme verilerinize göre akıllı özet">
+      <Screen title="Ortak Asistan" subtitle="İşletme verilerinize göre akıllı özet">
         <EmptyState
           title="Aktif işletme yok"
-          description="AI İş Asistanını kullanmak için önce bir işletme seçin."
+          description="Ortak Asistanı kullanmak için önce bir işletme seçin."
         />
       </Screen>
     );
   }
 
   return (
-    <Screen title="AI İş Asistanı" subtitle="Satış, stok ve tedarikçi sorularını yanıtlar" scroll={false}>
+    <Screen
+      title="Ortak Asistan"
+      subtitle="Satış, stok ve tedarikçi sorularını yanıtlar"
+      scroll={false}>
+      <View className="mb-3 flex-row items-center gap-3 rounded-lg border border-border bg-surface-raised p-3">
+        <Image
+          source={ORTAK_MASCOT}
+          accessibilityLabel="Ortak Asistan maskotu"
+          className="h-12 w-12 rounded-full border border-border"
+          resizeMode="cover"
+        />
+        <View className="flex-1">
+          <Text variant="label" className="font-semibold">
+            Ortak Asistan
+          </Text>
+          <Text variant="caption" muted>
+            Doğrulanmış kasa, stok ve satış verilerinizi anlık yorumlar.
+          </Text>
+        </View>
+      </View>
       <View className="mb-3">
         <Text variant="caption" muted className="mb-2">
           Hızlı Sorular
@@ -122,10 +143,21 @@ export function AiAssistantScreen() {
 
       <ScrollView className="flex-1" contentContainerStyle={{ gap: 12, paddingBottom: 16 }}>
         {messages.length === 0 ? (
-          <EmptyState
-            title="Merhaba! Nasıl yardımcı olabilirim?"
-            description="Yukarıdaki hızlı sorulardan birini seçin veya kendi iş sorunuzu yazın. Tüm rakamlar doğrulanmış işletme verilerinizden alınır."
-          />
+          <View className="items-center rounded-xl border border-border bg-surface-raised p-5">
+            <Image
+              source={ORTAK_MASCOT}
+              accessibilityLabel="Ortak Asistan"
+              className="mb-3 h-24 w-24 rounded-full border border-border"
+              resizeMode="cover"
+            />
+            <Text variant="heading" className="mb-1 text-center">
+              Merhaba! Ben Ortak Asistan
+            </Text>
+            <Text variant="body" muted className="text-center">
+              Yukarıdaki hızlı sorulardan birini seçin veya kendi iş sorunuzu yazın. Tüm rakamlar
+              doğrulanmış işletme verilerinizden alınır.
+            </Text>
+          </View>
         ) : (
           messages.map((msg) => {
             const isUser = msg.role === 'user';
@@ -134,11 +166,23 @@ export function AiAssistantScreen() {
             return (
               <View
                 key={msg.id}
-                className={`max-w-[90%] rounded-xl border p-3.5 ${
-                  isUser
-                    ? 'self-end border-primary bg-primary'
-                    : 'self-start border-border bg-surface-raised'
+                className={`max-w-[92%] flex-row items-start gap-2 ${
+                  isUser ? 'self-end' : 'self-start'
                 }`}>
+                {!isUser ? (
+                  <Image
+                    source={ORTAK_MASCOT}
+                    accessibilityLabel="Ortak Asistan avatarı"
+                    className="mt-1 h-8 w-8 rounded-full border border-border"
+                    resizeMode="cover"
+                  />
+                ) : null}
+                <View
+                  className={`flex-1 rounded-xl border p-3.5 ${
+                    isUser
+                      ? 'border-primary bg-primary'
+                      : 'border-border bg-surface-raised'
+                  }`}>
                 <Text
                   variant="body"
                   className={isUser ? 'text-primary-contrast' : 'text-content'}>
@@ -195,6 +239,7 @@ export function AiAssistantScreen() {
                     ) : null}
                   </View>
                 ) : null}
+                </View>
               </View>
             );
           })

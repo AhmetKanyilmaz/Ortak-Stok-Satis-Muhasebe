@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 
 import {
   type SignInFormValues,
@@ -13,6 +13,8 @@ import { Text } from '@/shared/ui/text';
 import { TextField } from '@/shared/ui/text-field';
 
 import { useAuthSession } from './auth-provider';
+
+const ORTAK_LOGO = require('../../../../assets/images/ortak-logo.png') as number;
 
 export function SignInScreen() {
   const router = useRouter();
@@ -39,7 +41,15 @@ export function SignInScreen() {
   });
 
   return (
-    <Screen title="Giriş Yap" subtitle="İşletme hesabınıza erişin">
+    <Screen title="Ortak" subtitle="İşletme hesabınıza giriş yapın">
+      <View className="mb-4 items-center">
+        <Image
+          source={ORTAK_LOGO}
+          accessibilityLabel="Ortak logosu"
+          className="h-24 w-24 rounded-xl"
+          resizeMode="contain"
+        />
+      </View>
       {infoMessage ? (
         <View className="mb-4 rounded-md border border-info bg-surface-raised p-3">
           <Text variant="label" className="text-info">

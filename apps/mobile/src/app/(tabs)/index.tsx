@@ -27,7 +27,7 @@ export default function DashboardScreen() {
   );
 
   return (
-    <Screen title="Panel" subtitle="Bugünün özeti">
+    <Screen title="Ortak" subtitle="Bugünün işletme özeti">
       <SyncStatusBanner />
       <View className="flex-row gap-3">
         <StatTile
@@ -59,7 +59,7 @@ export default function DashboardScreen() {
           <Text variant="caption" muted>
             Net Nakit Kasa
           </Text>
-          <Text variant="label" className="font-semibold">
+          <Text variant="label" mono className="font-semibold">
             {snapshot ? formatMinorMoneyTr(snapshot.cashRegisterNetMinor) : '—'}
           </Text>
         </View>
@@ -67,7 +67,7 @@ export default function DashboardScreen() {
           <Text variant="caption" muted>
             Müşteri Alacakları
           </Text>
-          <Text variant="label" className="font-semibold text-primary">
+          <Text variant="label" mono className="font-semibold text-primary">
             {snapshot ? formatMinorMoneyTr(snapshot.totalReceivablesMinor) : '—'}
           </Text>
         </View>
@@ -75,7 +75,7 @@ export default function DashboardScreen() {
           <Text variant="caption" muted>
             Toplam Stok Değeri
           </Text>
-          <Text variant="label" className="font-semibold">
+          <Text variant="label" mono className="font-semibold">
             {snapshot ? formatMinorMoneyTr(snapshot.totalInventoryValuationMinor) : '—'}
           </Text>
         </View>
@@ -107,7 +107,7 @@ export default function DashboardScreen() {
           onPress={() => router.push('/(tabs)/reports')}
         />
         <Button
-          label="AI İş Asistanına Sor"
+          label="Ortak Asistana Sor"
           variant="secondary"
           onPress={() => router.push('/ai')}
         />

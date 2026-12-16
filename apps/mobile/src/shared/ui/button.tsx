@@ -5,7 +5,7 @@ import { Text } from './text';
 export interface ButtonProps {
   readonly label: string;
   readonly onPress: () => void;
-  readonly variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  readonly variant?: 'primary' | 'secondary' | 'success' | 'ghost' | 'danger';
   readonly disabled?: boolean;
   readonly loading?: boolean;
   readonly icon?: ReactNode;
@@ -17,6 +17,7 @@ const base = 'min-h-[48px] flex-row items-center justify-center rounded-md px-4'
 const variants = {
   primary: 'bg-primary',
   secondary: 'bg-surface-raised border border-border',
+  success: 'bg-success',
   ghost: 'bg-transparent',
   danger: 'bg-danger',
 } as const;
@@ -24,6 +25,7 @@ const variants = {
 const labelTone = {
   primary: 'text-primary-contrast',
   secondary: 'text-content',
+  success: 'text-primary-contrast',
   ghost: 'text-content',
   danger: 'text-primary-contrast',
 } as const;

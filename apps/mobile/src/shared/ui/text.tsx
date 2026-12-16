@@ -3,11 +3,11 @@ import { Text as RNText, type TextProps } from 'react-native';
 export type TextVariant = 'display' | 'heading' | 'body' | 'label' | 'caption';
 
 const variantClass: Record<TextVariant, string> = {
-  display: 'text-display font-semibold',
-  heading: 'text-heading font-semibold',
-  body: 'text-body',
-  label: 'text-label',
-  caption: 'text-caption',
+  display: 'font-heading text-display font-bold',
+  heading: 'font-heading text-heading font-bold',
+  body: 'font-sans text-body',
+  label: 'font-medium text-label',
+  caption: 'font-sans text-caption',
 };
 
 const toneClass = {
@@ -20,6 +20,7 @@ const toneClass = {
 export interface AppTextProps extends TextProps {
   readonly variant?: TextVariant;
   readonly muted?: boolean;
+  readonly mono?: boolean;
   readonly tone?: 'default' | 'danger' | 'success' | 'warning';
 }
 
@@ -27,10 +28,20 @@ export interface AppTextProps extends TextProps {
 export function Text({
   variant = 'body',
   muted = false,
+  mono = false,
   tone = 'default',
   className = '',
+  style,
   ...rest
 }: AppTextProps) {
   const color = muted ? 'text-content-muted' : toneClass[tone];
-  return <RNText {...rest} className={`${variantClass[variant]} ${color} ${className}`} />;
+  const fontClass = mono ? 'font-mono' : '';
+  const tabularStyle = mono ? [{ fontVariant: ['tabular-nums'] as ('tabular-nums')[] }, style] : style;
+  return (
+    <RNText
+      {...rest}
+      style={tabularStyle}
+      className={`${variantClass[variant]} ${fontClass} ${color} ${className}`}
+    />
+  );
 }

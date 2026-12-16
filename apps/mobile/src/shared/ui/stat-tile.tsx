@@ -17,7 +17,7 @@ export function StatTile({ label, value, hint, tone = 'default' }: StatTileProps
       <Text variant="caption" muted>
         {label}
       </Text>
-      <Text variant="heading" tone={tone} className="mt-1">
+      <Text variant="heading" mono tone={tone} className="mt-1">
         {value}
       </Text>
       {hint ? (

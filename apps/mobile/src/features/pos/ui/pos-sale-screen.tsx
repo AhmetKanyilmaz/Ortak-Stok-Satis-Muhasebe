@@ -350,13 +350,13 @@ export function PosSaleScreen() {
               <Text variant="caption" muted>
                 {`${lines.length} ürün sepette`}
               </Text>
-              <Text variant="display" className="text-primary">
+              <Text variant="display" mono className="text-primary">
                 {formatMinorMoneyTr(totals.totalMinor)}
               </Text>
             </View>
             <Button
               label="Ödemeye Geç"
-              variant="primary"
+              variant="success"
               onPress={() => {
                 setScannerOpen(false);
                 setCashTenderedText('');
@@ -496,7 +496,7 @@ export function PosSaleScreen() {
             <View className="mt-2 gap-2">
               <Button
                 label="Satışı Tamamla"
-                variant="primary"
+                variant="success"
                 loading={isSubmitting}
                 onPress={handleCompleteSale}
               />

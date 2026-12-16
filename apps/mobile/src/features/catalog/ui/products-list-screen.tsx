@@ -241,7 +241,7 @@ export function ProductsListScreen() {
                 <View className="flex-row items-start justify-between gap-2">
                   <View className="flex-1">
                     <Text variant="heading">{product.name}</Text>
-                    <Text variant="caption" muted className="mt-1">
+                    <Text variant="caption" mono muted className="mt-1">
                       {[
                         categoryName ?? null,
                         product.barcode ? `Barkod: ${product.barcode}` : null,
@@ -253,6 +253,7 @@ export function ProductsListScreen() {
                     <View className="mt-2 flex-row items-center gap-2">
                       <Text
                         variant="caption"
+                        mono
                         className={
                           isOutOfStock
                             ? 'font-semibold text-danger'
@@ -274,7 +275,7 @@ export function ProductsListScreen() {
                     </View>
                   </View>
                   <View className="items-end">
-                    <Text variant="heading" className="text-primary">
+                    <Text variant="heading" mono className="text-primary">
                       {formatMinorMoneyTr(product.salePriceMinor, product.currency)}
                     </Text>
                     <Text variant="caption" muted className="mt-1">

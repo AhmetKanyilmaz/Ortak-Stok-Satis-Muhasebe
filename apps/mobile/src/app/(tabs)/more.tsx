@@ -10,7 +10,7 @@ const items = [
   { key: 'suppliers', label: 'Tedarikçiler ve satın alma', status: 'Aktif' },
   { key: 'customers', label: 'Müşteriler ve veresiye', status: 'Aktif' },
   { key: 'finance', label: 'Finans ve nakit kasa', status: 'Aktif' },
-  { key: 'assistant', label: 'AI iş asistanı', status: 'Aktif' },
+  { key: 'assistant', label: 'Ortak Asistan', status: 'Aktif' },
   { key: 'sync', label: 'Çevrimdışı senkronizasyon', status: 'Aktif' },
 ];
 
@@ -28,7 +28,7 @@ export default function MoreScreen() {
   const errorMessage = useAuthSession((s) => s.errorMessage);
 
   return (
-    <Screen title="Diğer" subtitle="İşletme, hesap ve tüm modüller">
+    <Screen title="Ortak — Diğer" subtitle="İşletme, hesap ve tüm modüller">
       {errorMessage ? (
         <View
           accessibilityRole="alert"
@@ -172,7 +172,7 @@ export default function MoreScreen() {
           }}
         />
         <Button
-          label="AI İş Asistanı"
+          label="Ortak Asistan"
           variant="secondary"
           disabled={isSubmitting}
           onPress={() => {
