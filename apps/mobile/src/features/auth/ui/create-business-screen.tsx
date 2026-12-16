@@ -52,11 +52,13 @@ export function CreateBusinessScreen() {
 
   return (
     <Screen
-      title="İşletme Oluştur"
+      title="İşletmenizi Oluşturun"
       subtitle={
-        user?.email
-          ? `${user.email} hesabı için işletme tanımlayın`
-          : 'Satış ve stok takibine başlamak için işletme bilgilerinizi girin'
+        user?.fullName
+          ? `Hoş geldiniz ${user.fullName}, devam etmek için işletmenizi oluşturun`
+          : user?.email
+            ? `${user.email} hesabı için işletme tanımlayın`
+            : 'Satış ve stok takibine başlamak için işletme bilgilerinizi girin'
       }>
       {errorMessage ? (
         <View

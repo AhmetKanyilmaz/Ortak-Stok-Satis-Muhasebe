@@ -32,6 +32,10 @@ class FakeAuthGateway implements AuthGateway {
     return user;
   }
 
+  async signInWithGoogle(): Promise<AuthenticatedUser | null> {
+    return null;
+  }
+
   async signUp(credentials: { fullName: string; email: string; password: string }) {
     const user: AuthenticatedUser = {
       id: 'user-owner-1',

@@ -79,6 +79,7 @@ describe('Ortak Core Screens Render & Regression Smoke Tests', () => {
     const mockAuthGateway: AuthGateway = {
       getCurrentUser: async () => null,
       signIn: async () => ({ id: 'user-1', email: 'demo@ortak.test', fullName: 'Demo' }),
+      signInWithGoogle: async () => null,
       signUp: async () => ({
         kind: 'authenticated',
         user: { id: 'user-1', email: 'demo@ortak.test', fullName: 'Demo' },

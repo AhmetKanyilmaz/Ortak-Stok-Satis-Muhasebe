@@ -1,6 +1,7 @@
 import { type SupabaseClient, type User } from '@supabase/supabase-js';
 import { z } from 'zod';
 
+import { parseOAuthCallbackUrl } from '@/features/auth/domain/oauth-callback';
 import {
   type AuthenticatedUser,
   type OrganizationMembership,
@@ -95,14 +96,53 @@ function translateSupabaseError(rawMessage: string): string {
   if (lower.includes('tax_number')) {
     return 'Vergi / T.C. Kimlik numarası 10 veya 11 haneli rakam olmalıdır.';
   }
+  if (
+    lower.includes('provider is not enabled') ||
+    lower.includes('unsupported provider') ||
+    lower.includes('validation_failed')
+  ) {
+    return 'Google ile giriş bu sunucuda henüz etkinleştirilmemiş. Lütfen e-posta ile giriş yapın veya Supabase Auth ayarlarından Google sağlayıcısını açın.';
+  }
   return 'İşlem tamamlanamadı. Lütfen bilgilerinizi kontrol edip tekrar deneyin.';
+}
+
+export interface GoogleOAuthDriver {
+  readonly getRedirectUri: () => string;
+  readonly openAuthSession: (
+    url: string,
+    redirectUrl: string,
+  ) => Promise<{ readonly type: string; readonly url?: string }>;
+}
+
+function getDefaultGoogleOAuthDriver(): GoogleOAuthDriver {
+  return {
+    getRedirectUri: () => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { makeRedirectUri } = require('expo-auth-session') as {
+        makeRedirectUri: (opts: { scheme: string; path: string }) => string;
+      };
+      return makeRedirectUri({ scheme: 'ortak', path: 'auth/callback' });
+    },
+    openAuthSession: async (url: string, redirectUrl: string) => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const WebBrowser = require('expo-web-browser') as {
+        openAuthSessionAsync: (
+          authUrl: string,
+          returnUrl: string,
+        ) => Promise<{ type: string; url?: string }>;
+      };
+      return WebBrowser.openAuthSessionAsync(url, redirectUrl);
+    },
+  };
 }
 
 export class SupabaseAuthGateway implements AuthGateway {
   private readonly client: SupabaseClient;
+  private readonly googleDriver: GoogleOAuthDriver;
 
-  constructor(client: SupabaseClient) {
+  constructor(client: SupabaseClient, googleDriver?: GoogleOAuthDriver) {
     this.client = client;
+    this.googleDriver = googleDriver ?? getDefaultGoogleOAuthDriver();
   }
 
   async getCurrentUser(): Promise<AuthenticatedUser | null> {
@@ -125,6 +165,53 @@ export class SupabaseAuthGateway implements AuthGateway {
       throw new Error(translateSupabaseError(error?.message ?? 'Giriş yapılamadı.'));
     }
     return mapAuthUser(data.user);
+  }
+
+  async signInWithGoogle(): Promise<AuthenticatedUser | null> {
+    const redirectTo = this.googleDriver.getRedirectUri();
+    const { data, error } = await this.client.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        skipBrowserRedirect: true,
+      },
+    });
+
+    if (error || !data?.url) {
+      throw new Error(translateSupabaseError(error?.message ?? 'Google ile giriş başlatılamadı.'));
+    }
+
+    const result = await this.googleDriver.openAuthSession(data.url, redirectTo);
+    if (result.type !== 'success' || !result.url) {
+      return null;
+    }
+
+    const callback = parseOAuthCallbackUrl(result.url);
+    if (callback.kind === 'error') {
+      throw new Error(translateSupabaseError(callback.message));
+    }
+
+    if (callback.kind === 'code') {
+      const { data: exchangeData, error: exchangeError } =
+        await this.client.auth.exchangeCodeForSession(callback.code);
+      if (exchangeError || !exchangeData.user) {
+        throw new Error(
+          translateSupabaseError(exchangeError?.message ?? 'Google oturumu doğrulanamadı.'),
+        );
+      }
+      return mapAuthUser(exchangeData.user);
+    }
+
+    const { data: sessionData, error: sessionError } = await this.client.auth.setSession({
+      access_token: callback.accessToken,
+      refresh_token: callback.refreshToken,
+    });
+    if (sessionError || !sessionData.user) {
+      throw new Error(
+        translateSupabaseError(sessionError?.message ?? 'Google oturumu oluşturulamadı.'),
+      );
+    }
+    return mapAuthUser(sessionData.user);
   }
 
   async signUp(credentials: SignUpCredentials): Promise<SignUpOutcome> {

@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { Controller, useForm } from 'react-hook-form';
 import { Image, View } from 'react-native';
 
@@ -14,11 +15,14 @@ import { TextField } from '@/shared/ui/text-field';
 
 import { useAuthSession } from './auth-provider';
 
+WebBrowser.maybeCompleteAuthSession();
+
 const ORTAK_LOGO = require('../../../../assets/images/ortak-logo.png') as number;
 
 export function SignUpScreen() {
   const router = useRouter();
   const signUp = useAuthSession((s) => s.signUp);
+  const signInWithGoogle = useAuthSession((s) => s.signInWithGoogle);
   const isSubmitting = useAuthSession((s) => s.isSubmitting);
   const errorMessage = useAuthSession((s) => s.errorMessage);
   const clearMessages = useAuthSession((s) => s.clearMessages);
@@ -67,6 +71,26 @@ export function SignUpScreen() {
           </Text>
         </View>
       ) : null}
+
+      <View className="mb-4">
+        <Button
+          label="Google ile Devam Et"
+          accessibilityLabel="Google ile Devam Et"
+          onPress={() => {
+            void signInWithGoogle();
+          }}
+          disabled={isSubmitting}
+          loading={isSubmitting}
+          variant="secondary"
+        />
+        <View className="mt-4 flex-row items-center gap-3">
+          <View className="h-[1px] flex-1 bg-border" />
+          <Text variant="caption" muted>
+            veya
+          </Text>
+          <View className="h-[1px] flex-1 bg-border" />
+        </View>
+      </View>
 
       <View className="rounded-md border border-border bg-surface-raised p-4">
         <Controller

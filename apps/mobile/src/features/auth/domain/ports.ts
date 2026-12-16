@@ -28,6 +28,7 @@ export interface CreateOrganizationInput {
 export interface AuthGateway {
   getCurrentUser(): Promise<AuthenticatedUser | null>;
   signIn(credentials: SignInCredentials): Promise<AuthenticatedUser>;
+  signInWithGoogle(): Promise<AuthenticatedUser | null>;
   signUp(credentials: SignUpCredentials): Promise<SignUpOutcome>;
   signOut(): Promise<void>;
   listActiveMemberships(): Promise<OrganizationMembership[]>;

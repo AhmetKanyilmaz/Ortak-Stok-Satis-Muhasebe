@@ -36,6 +36,7 @@ export interface AuthSessionState {
 export interface AuthSessionActions {
   hydrate(): Promise<void>;
   signIn(credentials: SignInCredentials): Promise<boolean>;
+  signInWithGoogle(): Promise<boolean>;
   signUp(credentials: SignUpCredentials): Promise<SignUpOutcome | null>;
   createBusiness(input: CreateOrganizationInput): Promise<boolean>;
   switchOrganization(organizationId: string): void;
@@ -204,6 +205,31 @@ export function createAuthSessionStore(deps: CreateAuthStoreDependencies): AuthS
         try {
           const previousUser = get().user;
           const user = await deps.authGateway.signIn(credentials);
+          if (previousUser && previousUser.id !== user.id) {
+            deps.localSessionRepo.purgeAllTenantData();
+          }
+          const memberships = await deps.authGateway.listActiveMemberships();
+          applyAuthenticatedSnapshot(user, memberships);
+          return true;
+        } catch (error) {
+          set({
+            isSubmitting: false,
+            errorMessage: toTurkishErrorMessage(error),
+          });
+          return false;
+        }
+      },
+
+      async signInWithGoogle(): Promise<boolean> {
+        set({ isSubmitting: true, errorMessage: null, infoMessage: null });
+        try {
+          const previousUser = get().user;
+          const user = await deps.authGateway.signInWithGoogle();
+          if (!user) {
+            // User cancelled or dismissed browser sheet — return silently without error banner
+            set({ isSubmitting: false, errorMessage: null });
+            return false;
+          }
           if (previousUser && previousUser.id !== user.id) {
             deps.localSessionRepo.purgeAllTenantData();
           }
