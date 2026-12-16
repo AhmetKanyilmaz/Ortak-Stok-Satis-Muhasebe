@@ -2,7 +2,7 @@
   "expo": {
     "name": "Ortak",
     "slug": "ortak",
-    "version": "1.0.0",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/images/ortak-logo.png",
     "scheme": "ortak",
@@ -20,7 +20,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.ahmet54.mobile",
-      "versionCode": 2
+      "versionCode": 3
     },
     "web": {
       "output": "server",
