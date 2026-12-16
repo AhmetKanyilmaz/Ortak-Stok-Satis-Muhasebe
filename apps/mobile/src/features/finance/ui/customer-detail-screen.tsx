@@ -1,16 +1,22 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { useAuthSession } from '@/features/auth';
-import { formatMinorMoneyTr, formatMoneyInputLive, parseMajorMoneyInput } from '@/features/catalog';
+import {
+  formatMinorMoneyTr,
+  formatMoneyInputLive,
+  parseMajorMoneyInput,
+  PRODUCT_UNIT_SHORT_TR,
+} from '@/features/catalog';
 import {
   FINANCE_PAYMENT_METHOD_LABELS_TR,
-  type CustomerCollectionRecord,
+  type CustomerLedgerEntry,
   type CustomerWithBalance,
   type FinancePaymentMethod,
 } from '@/features/finance/domain/entities';
 import { useFinanceRepositories } from '@/features/finance/ui/finance-provider';
+import { formatQuantity } from '@/shared/domain/quantity';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Screen } from '@/shared/ui/screen';
@@ -25,7 +31,7 @@ export function CustomerDetailScreen() {
   const { customerRepository } = useFinanceRepositories();
 
   const [detail, setDetail] = useState<CustomerWithBalance | null>(null);
-  const [collections, setCollections] = useState<CustomerCollectionRecord[]>([]);
+  const [ledger, setLedger] = useState<CustomerLedgerEntry[]>([]);
   const [showCollectForm, setShowCollectForm] = useState(false);
   const [amountInput, setAmountInput] = useState('');
   const [method, setMethod] = useState<FinancePaymentMethod>('cash');
@@ -36,7 +42,7 @@ export function CustomerDetailScreen() {
       return;
     }
     setDetail(customerRepository.getCustomerWithBalance(activeOrganizationId, customerId));
-    setCollections(customerRepository.listCustomerCollections(activeOrganizationId, customerId));
+    setLedger(customerRepository.getCustomerLedger(activeOrganizationId, customerId));
   }, [activeOrganizationId, customerId, customerRepository]);
 
   useFocusEffect(
@@ -97,7 +103,7 @@ export function CustomerDetailScreen() {
 
   return (
     <Screen>
-      <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, gap: 16 }}>
+      <View className="gap-4 pt-2">
         <View className="rounded-xl border border-border bg-surface-raised p-4">
           <Text variant="display">{detail.customer.name}</Text>
           <Text variant="caption" className="mt-1 text-content-muted">
@@ -114,7 +120,7 @@ export function CustomerDetailScreen() {
               <Text variant="caption" className="text-content-muted">
                 Veresiye Satış
               </Text>
-              <Text variant="body" className="font-semibold">
+              <Text variant="body" mono className="font-semibold">
                 {formatMinorMoneyTr(detail.creditSalesMinor)}
               </Text>
             </View>
@@ -122,7 +128,7 @@ export function CustomerDetailScreen() {
               <Text variant="caption" className="text-content-muted">
                 Tahsil Edilen
               </Text>
-              <Text variant="body" className="font-semibold text-success">
+              <Text variant="body" mono className="font-semibold text-success">
                 {formatMinorMoneyTr(detail.collectionsMinor)}
               </Text>
             </View>
@@ -132,6 +138,7 @@ export function CustomerDetailScreen() {
               </Text>
               <Text
                 variant="body"
+                mono
                 className={`font-semibold ${
                   detail.balanceMinor > 0 ? 'text-warning' : 'text-success'
                 }`}
@@ -199,40 +206,108 @@ export function CustomerDetailScreen() {
           </View>
         ) : null}
 
-        <View className="gap-2">
-          <Text variant="heading">Tahsilat Geçmişi</Text>
-          {collections.length === 0 ? (
+        <View className="gap-2.5">
+          <Text variant="heading">Veresiye ve Tahsilat Geçmişi</Text>
+          {ledger.length === 0 ? (
             <EmptyState
-              title="Henüz tahsilat yok"
-              description="Müşteriden alınan veresiye ödemeleri burada listelenir."
+              title="Henüz işlem yok"
+              description="Müşteriye yapılan veresiye satışlar ve alınan tahsilatlar burada listelenir."
             />
           ) : (
-            collections.map((col) => (
-              <View
-                key={col.id}
-                className="flex-row items-center justify-between rounded-xl border border-border bg-surface-raised p-3.5"
-              >
-                <View className="flex-1 pr-3">
-                  <Text variant="body" className="font-semibold">
-                    {FINANCE_PAYMENT_METHOD_LABELS_TR[col.method]}
-                  </Text>
-                  <Text variant="caption" className="text-content-muted">
-                    {new Date(col.collectedAt).toLocaleString('tr-TR')}
-                  </Text>
-                  {col.note ? (
-                    <Text variant="caption" className="mt-0.5 text-content-muted">
-                      {col.note}
+            ledger.map((entry) => {
+              if (entry.kind === 'collection') {
+                const col = entry.collection;
+                return (
+                  <View
+                    key={`col-${col.id}`}
+                    className="flex-row items-center justify-between rounded-xl border border-success/40 bg-surface-raised p-3.5"
+                  >
+                    <View className="flex-1 pr-3">
+                      <Text variant="body" className="font-semibold text-success">
+                        {`Tahsilat · ${FINANCE_PAYMENT_METHOD_LABELS_TR[col.method]}`}
+                      </Text>
+                      <Text variant="caption" className="text-content-muted">
+                        {new Date(col.collectedAt).toLocaleString('tr-TR')}
+                      </Text>
+                      {col.note ? (
+                        <Text variant="caption" className="mt-0.5 text-content-muted">
+                          {col.note}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Text variant="body" mono className="font-semibold text-success">
+                      +{formatMinorMoneyTr(col.amountMinor)}
                     </Text>
+                  </View>
+                );
+              }
+
+              return (
+                <View
+                  key={`sale-${entry.saleId}`}
+                  className="gap-2 rounded-xl border border-border bg-surface-raised p-3.5"
+                >
+                  <View className="flex-row items-start justify-between gap-2">
+                    <View className="flex-1">
+                      <View className="flex-row items-center gap-2">
+                        <Text variant="body" className="font-semibold">
+                          Veresiye Satış
+                        </Text>
+                        {entry.status !== 'completed' ? (
+                          <View className="rounded-sm bg-warning/15 px-1.5 py-0.5">
+                            <Text variant="caption" className="font-semibold text-warning">
+                              {entry.status === 'returned' ? 'İade Edildi' : 'Kısmi İade'}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <Text variant="caption" className="text-content-muted">
+                        {`${entry.saleNumber} · ${new Date(entry.occurredAt).toLocaleString('tr-TR')}`}
+                      </Text>
+                    </View>
+                    <Text variant="body" mono className="font-semibold text-warning">
+                      {formatMinorMoneyTr(entry.creditAmountMinor)}
+                    </Text>
+                  </View>
+
+                  {entry.items.length > 0 ? (
+                    <View className="gap-1.5 border-t border-border pt-2">
+                      {entry.items.map((line) => {
+                        const qtyStr = `${formatQuantity(line.quantityMilli)} ${PRODUCT_UNIT_SHORT_TR[line.unit]}`;
+                        const showUnitPrice = line.quantityMilli > 1000;
+                        return (
+                          <View key={line.id} className="gap-0.5">
+                            <View className="flex-row items-center justify-between gap-2">
+                              <Text variant="caption" className="flex-1 text-content">
+                                {`${qtyStr} ${line.productName}`}
+                              </Text>
+                              <Text variant="caption" mono className="font-semibold text-content">
+                                {formatMinorMoneyTr(line.lineTotalMinor)}
+                              </Text>
+                            </View>
+                            <View className="flex-row items-center gap-2">
+                              {showUnitPrice ? (
+                                <Text variant="caption" mono muted>
+                                  {`Birim: ${formatMinorMoneyTr(line.unitPriceMinor)}`}
+                                </Text>
+                              ) : null}
+                              {line.returnedQuantityMilli > 0 ? (
+                                <Text variant="caption" mono className="text-warning">
+                                  {`İade: ${formatQuantity(line.returnedQuantityMilli)} ${PRODUCT_UNIT_SHORT_TR[line.unit]}`}
+                                </Text>
+                              ) : null}
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </View>
                   ) : null}
                 </View>
-                <Text variant="body" className="font-semibold text-success">
-                  +{formatMinorMoneyTr(col.amountMinor)}
-                </Text>
-              </View>
-            ))
+              );
+            })
           )}
         </View>
-      </ScrollView>
+      </View>
     </Screen>
   );
 }

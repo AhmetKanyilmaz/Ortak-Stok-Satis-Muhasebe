@@ -2,6 +2,7 @@ import { type MinorUnits } from '@/shared/domain/money';
 
 import {
   type CustomerCollectionRecord,
+  type CustomerLedgerEntry,
   type CustomerRecord,
   type CustomerWithBalance,
   type DashboardSnapshot,
@@ -49,6 +50,7 @@ export interface CustomerRepository {
   ): CustomerWithBalance[];
   getCustomerWithBalance(organizationId: string, customerId: string): CustomerWithBalance | null;
   listCustomerCollections(organizationId: string, customerId: string): CustomerCollectionRecord[];
+  getCustomerLedger(organizationId: string, customerId: string): CustomerLedgerEntry[];
   saveCustomer(input: SaveCustomerInput): CustomerRecord;
   setCustomerArchived(organizationId: string, customerId: string, isArchived: boolean): void;
   recordCollection(input: RecordCustomerCollectionInput): CustomerCollectionRecord;

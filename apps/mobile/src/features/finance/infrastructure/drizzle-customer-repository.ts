@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 
+import { type ProductUnit } from '@/features/catalog/domain/entities';
 import {
   computeCustomerReceivablesBalance,
   type AnalyticsSalePaymentRow,
@@ -7,6 +8,8 @@ import {
 } from '@/features/finance/domain/analytics';
 import {
   type CustomerCollectionRecord,
+  type CustomerCreditSaleItem,
+  type CustomerLedgerEntry,
   type CustomerRecord,
   type CustomerWithBalance,
 } from '@/features/finance/domain/entities';
@@ -16,14 +19,29 @@ import {
   type SaveCustomerInput,
 } from '@/features/finance/domain/ports';
 import { createUuidV7 } from '@/shared/domain/ids';
+import { addMinor, type MinorUnits } from '@/shared/domain/money';
+import { formatQuantity } from '@/shared/domain/quantity';
 import { type LocalDrizzleDb } from '@/shared/infrastructure/db/client';
 import {
   customerCollections,
   customers,
+  products,
+  saleItems,
   salePayments,
   sales,
   syncOutbox,
 } from '@/shared/infrastructure/db/schema';
+
+const UNIT_SHORT_TR: Record<ProductUnit, string> = {
+  piece: 'adet',
+  kg: 'kg',
+  g: 'g',
+  liter: 'L',
+  ml: 'ml',
+  pack: 'paket',
+  box: 'koli',
+  meter: 'm',
+};
 
 function mapCustomer(row: typeof customers.$inferSelect): CustomerRecord {
   return {
@@ -192,6 +210,47 @@ export class DrizzleCustomerRepository implements CustomerRepository {
       .all()
       .map(mapCollection);
 
+    const creditSaleIds = new Set(
+      paymentRows.filter((p) => p.method === 'credit').map((p) => p.saleId),
+    );
+    const latestCreditSaleByCustomer = new Map<string, AnalyticsSaleRow>();
+    for (const s of saleRows) {
+      if (!s.customerId || !creditSaleIds.has(s.id)) {
+        continue;
+      }
+      const prev = latestCreditSaleByCustomer.get(s.customerId);
+      if (!prev || s.createdAt > prev.createdAt) {
+        latestCreditSaleByCustomer.set(s.customerId, s);
+      }
+    }
+
+    const allProductUnits = new Map(
+      this.db
+        .select({ id: products.id, unit: products.unit })
+        .from(products)
+        .where(eq(products.organizationId, organizationId))
+        .all()
+        .map((p) => [p.id, p.unit] as const),
+    );
+
+    const allSaleItems = this.db
+      .select({
+        saleId: saleItems.saleId,
+        productId: saleItems.productId,
+        productNameSnapshot: saleItems.productNameSnapshot,
+        quantityMilli: saleItems.quantityMilli,
+      })
+      .from(saleItems)
+      .where(eq(saleItems.organizationId, organizationId))
+      .all();
+
+    const itemsBySaleId = new Map<string, typeof allSaleItems>();
+    for (const it of allSaleItems) {
+      const list = itemsBySaleId.get(it.saleId) ?? [];
+      list.push(it);
+      itemsBySaleId.set(it.saleId, list);
+    }
+
     return filtered.map((row) => {
       const balance = computeCustomerReceivablesBalance({
         customerId: row.id,
@@ -199,9 +258,25 @@ export class DrizzleCustomerRepository implements CustomerRepository {
         payments: paymentRows,
         collections: collectionRows,
       });
+
+      const lastSale = latestCreditSaleByCustomer.get(row.id);
+      let lastCreditItemsPreview: string | null = null;
+      if (lastSale) {
+        const saleLineRows = itemsBySaleId.get(lastSale.id) ?? [];
+        if (saleLineRows.length > 0) {
+          const previewParts = saleLineRows.slice(0, 2).map((line) => {
+            const unit = allProductUnits.get(line.productId) ?? 'piece';
+            return `${line.productNameSnapshot} (${formatQuantity(line.quantityMilli)} ${UNIT_SHORT_TR[unit]})`;
+          });
+          const suffix = saleLineRows.length > 2 ? ` +${saleLineRows.length - 2} ürün` : '';
+          lastCreditItemsPreview = `Son veresiye: ${previewParts.join(', ')}${suffix}`;
+        }
+      }
+
       return {
         customer: mapCustomer(row),
         ...balance,
+        lastCreditItemsPreview,
       };
     });
   }
@@ -267,6 +342,96 @@ export class DrizzleCustomerRepository implements CustomerRepository {
       .orderBy(desc(customerCollections.collectedAt))
       .all()
       .map(mapCollection);
+  }
+
+  getCustomerLedger(organizationId: string, customerId: string): CustomerLedgerEntry[] {
+    const customerSales = this.db
+      .select()
+      .from(sales)
+      .where(and(eq(sales.organizationId, organizationId), eq(sales.customerId, customerId)))
+      .orderBy(desc(sales.createdAt))
+      .all();
+
+    const paymentRows = this.db
+      .select({
+        saleId: salePayments.saleId,
+        method: salePayments.method,
+        amountMinor: salePayments.amountMinor,
+      })
+      .from(salePayments)
+      .where(eq(salePayments.organizationId, organizationId))
+      .all();
+
+    const creditAmountBySaleId = new Map<string, MinorUnits>();
+    for (const p of paymentRows) {
+      if (p.method === 'credit') {
+        creditAmountBySaleId.set(
+          p.saleId,
+          addMinor(creditAmountBySaleId.get(p.saleId) ?? 0, p.amountMinor),
+        );
+      }
+    }
+
+    const productMetaMap = new Map(
+      this.db
+        .select({ id: products.id, name: products.name, unit: products.unit })
+        .from(products)
+        .where(eq(products.organizationId, organizationId))
+        .all()
+        .map((p) => [p.id, p] as const),
+    );
+
+    const allSaleItemRows = this.db
+      .select()
+      .from(saleItems)
+      .where(eq(saleItems.organizationId, organizationId))
+      .all();
+
+    const itemsBySaleId = new Map<string, CustomerCreditSaleItem[]>();
+    for (const row of allSaleItemRows) {
+      const meta = productMetaMap.get(row.productId);
+      const item: CustomerCreditSaleItem = {
+        id: row.id,
+        productId: row.productId,
+        productName: row.productNameSnapshot || meta?.name || 'Ürün',
+        unit: meta?.unit ?? 'piece',
+        quantityMilli: row.quantityMilli,
+        returnedQuantityMilli: row.returnedQuantityMilli,
+        unitPriceMinor: row.unitPriceMinor,
+        lineTotalMinor: row.lineTotalMinor,
+      };
+      const existing = itemsBySaleId.get(row.saleId) ?? [];
+      existing.push(item);
+      itemsBySaleId.set(row.saleId, existing);
+    }
+
+    const entries: CustomerLedgerEntry[] = [];
+    for (const sale of customerSales) {
+      const creditAmountMinor = creditAmountBySaleId.get(sale.id) ?? 0;
+      if (creditAmountMinor <= 0 && sale.paymentMethod !== 'credit') {
+        continue;
+      }
+      entries.push({
+        kind: 'credit_sale',
+        saleId: sale.id,
+        saleNumber: sale.saleNumber,
+        status: sale.status,
+        creditAmountMinor: creditAmountMinor > 0 ? creditAmountMinor : sale.totalMinor,
+        occurredAt: sale.createdAt,
+        items: itemsBySaleId.get(sale.id) ?? [],
+      });
+    }
+
+    const collections = this.listCustomerCollections(organizationId, customerId);
+    for (const collection of collections) {
+      entries.push({
+        kind: 'collection',
+        collection,
+        occurredAt: collection.collectedAt,
+      });
+    }
+
+    return entries.sort((a, b) => b.occurredAt - a.occurredAt);
   }
 
   saveCustomer(input: SaveCustomerInput): CustomerRecord {

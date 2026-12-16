@@ -151,10 +151,16 @@ export function CustomersScreen() {
                   <Text variant="caption" className="text-content-muted">
                     {item.customer.phone ?? 'Telefon yok'}
                   </Text>
+                  {item.lastCreditItemsPreview ? (
+                    <Text variant="caption" muted numberOfLines={1} className="mt-1">
+                      {item.lastCreditItemsPreview}
+                    </Text>
+                  ) : null}
                 </View>
                 <View className="items-end">
                   <Text
                     variant="body"
+                    mono
                     className={`font-semibold ${
                       item.balanceMinor > 0 ? 'text-warning' : 'text-success'
                     }`}

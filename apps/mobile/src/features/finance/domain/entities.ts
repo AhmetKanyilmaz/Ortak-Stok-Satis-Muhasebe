@@ -1,3 +1,4 @@
+import { type ProductUnit } from '@/features/catalog/domain/entities';
 import { type MinorUnits } from '@/shared/domain/money';
 import { type MilliQuantity } from '@/shared/domain/quantity';
 
@@ -33,11 +34,41 @@ export interface CustomerRecord {
   readonly updatedAt: number;
 }
 
+export interface CustomerCreditSaleItem {
+  readonly id: string;
+  readonly productId: string;
+  readonly productName: string;
+  readonly unit: ProductUnit;
+  readonly quantityMilli: MilliQuantity;
+  readonly returnedQuantityMilli: MilliQuantity;
+  readonly unitPriceMinor: MinorUnits;
+  readonly lineTotalMinor: MinorUnits;
+}
+
+export interface CustomerCreditSaleEntry {
+  readonly kind: 'credit_sale';
+  readonly saleId: string;
+  readonly saleNumber: string;
+  readonly status: 'completed' | 'partially_returned' | 'returned';
+  readonly creditAmountMinor: MinorUnits;
+  readonly occurredAt: number;
+  readonly items: readonly CustomerCreditSaleItem[];
+}
+
+export interface CustomerCollectionLedgerEntry {
+  readonly kind: 'collection';
+  readonly collection: CustomerCollectionRecord;
+  readonly occurredAt: number;
+}
+
+export type CustomerLedgerEntry = CustomerCreditSaleEntry | CustomerCollectionLedgerEntry;
+
 export interface CustomerWithBalance {
   readonly customer: CustomerRecord;
   readonly creditSalesMinor: MinorUnits;
   readonly collectionsMinor: MinorUnits;
   readonly balanceMinor: MinorUnits;
+  readonly lastCreditItemsPreview?: string | null;
 }
 
 export interface CustomerCollectionRecord {

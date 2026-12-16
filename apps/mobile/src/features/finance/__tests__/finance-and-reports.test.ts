@@ -365,4 +365,113 @@ describe('FT-07 Finance, Receivables & Reporting', () => {
     const dashboard = ctx.financeRepo.getDashboardSnapshot(orgId);
     expect(dashboard.totalReceivablesMinor).toBe(10000);
   });
+
+  it('returns itemized sale_items and collections in chronological customer veresiye ledger', async () => {
+    const nowMs = new Date(2026, 11, 16, 15, 0, 0).getTime();
+    const ctx = await setupContext(nowMs);
+
+    const water = ctx.productRepo.create({
+      organizationId: orgId,
+      categoryId: null,
+      name: 'Serinoba Maden Suyu Limonlu',
+      barcode: null,
+      sku: 'SU-1',
+      purchasePriceMinor: 600,
+      salePriceMinor: 1000,
+      vatRatePercent: 10,
+      unit: 'piece',
+      minStockMilli: 1000,
+    });
+    const biscuit = ctx.productRepo.create({
+      organizationId: orgId,
+      categoryId: null,
+      name: 'Kakaolu Bisküvi',
+      barcode: null,
+      sku: 'BSK-2',
+      purchasePriceMinor: 1200,
+      salePriceMinor: 2000,
+      vatRatePercent: 10,
+      unit: 'pack',
+      minStockMilli: 1000,
+    });
+
+    ctx.inventoryRepo.recordMovement({
+      kind: 'stock_in',
+      organizationId: orgId,
+      productId: water.id,
+      quantityMilli: 10 * MILLI_PER_UNIT,
+      unitCostMinor: 600,
+    });
+    ctx.inventoryRepo.recordMovement({
+      kind: 'stock_in',
+      organizationId: orgId,
+      productId: biscuit.id,
+      quantityMilli: 10 * MILLI_PER_UNIT,
+      unitCostMinor: 1200,
+    });
+
+    const saleDetail = ctx.posRepo.completeSale({
+      organizationId: orgId,
+      lines: [
+        {
+          productId: water.id,
+          productName: water.name,
+          barcode: null,
+          unit: water.unit,
+          vatRatePercent: water.vatRatePercent,
+          quantityMilli: 2 * MILLI_PER_UNIT,
+          unitPriceMinor: 1000,
+          lineDiscountMinor: 0,
+        },
+        {
+          productId: biscuit.id,
+          productName: biscuit.name,
+          barcode: null,
+          unit: biscuit.unit,
+          vatRatePercent: biscuit.vatRatePercent,
+          quantityMilli: 1 * MILLI_PER_UNIT,
+          unitPriceMinor: 2000,
+          lineDiscountMinor: 0,
+        },
+      ],
+      cartDiscountMinor: 0,
+      paymentMethod: 'credit',
+      payments: [{ method: 'credit', amountMinor: 4000 }],
+      customerName: 'Hasan Demir',
+    });
+
+    const customerId = saleDetail.sale.customerId!;
+    ctx.customerRepo.recordCollection({
+      organizationId: orgId,
+      customerId,
+      amountMinor: 1500,
+      method: 'cash',
+      collectedAt: nowMs + 60_000,
+    });
+
+    const list = ctx.customerRepo.listCustomersWithBalances(orgId);
+    expect(list[0]?.lastCreditItemsPreview).toContain('Serinoba Maden Suyu Limonlu');
+    expect(list[0]?.lastCreditItemsPreview).toContain('Kakaolu Bisküvi');
+
+    const ledger = ctx.customerRepo.getCustomerLedger(orgId, customerId);
+    expect(ledger).toHaveLength(2);
+    expect(ledger[0]?.kind).toBe('collection');
+    expect(ledger[1]?.kind).toBe('credit_sale');
+    if (ledger[1]?.kind === 'credit_sale') {
+      expect(ledger[1].creditAmountMinor).toBe(4000);
+      expect(ledger[1].items).toHaveLength(2);
+      expect(ledger[1].items[0]).toMatchObject({
+        productName: 'Serinoba Maden Suyu Limonlu',
+        quantityMilli: 2000,
+        unitPriceMinor: 1000,
+        lineTotalMinor: 2000,
+      });
+      expect(ledger[1].items[1]).toMatchObject({
+        productName: 'Kakaolu Bisküvi',
+        quantityMilli: 1000,
+        unitPriceMinor: 2000,
+        lineTotalMinor: 2000,
+      });
+    }
+  });
 });
