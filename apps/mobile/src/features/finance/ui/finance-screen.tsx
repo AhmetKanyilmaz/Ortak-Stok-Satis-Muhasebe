@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 
 import { useAuthSession } from '@/features/auth';
@@ -100,19 +100,21 @@ export function FinanceScreen() {
 
   return (
     <Screen>
-      <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, gap: 16 }}>
-        <View className="flex-row items-center justify-between">
-          <View className="flex-1 pr-3">
-            <Text variant="display">Finans ve Kasa</Text>
-            <Text variant="caption" className="mt-0.5 text-content-muted">
+      <View className="gap-4 pt-2">
+        <View className="flex-row items-start justify-between gap-3">
+          <View className="flex-1">
+            <Text variant="heading">Finans ve Kasa</Text>
+            <Text variant="caption" className="mt-1 text-content-muted">
               Gelir, gider ve nakit kasa akışı
             </Text>
           </View>
-          <Button
-            label={showForm ? 'Kapat' : 'Gelir / Gider Ekle'}
-            variant={showForm ? 'secondary' : 'primary'}
-            onPress={() => setShowForm((v) => !v)}
-          />
+          <View className="shrink-0">
+            <Button
+              label={showForm ? 'Kapat' : 'Gelir / Gider Ekle'}
+              variant={showForm ? 'secondary' : 'primary'}
+              onPress={() => setShowForm((v) => !v)}
+            />
+          </View>
         </View>
 
         <View className="rounded-xl border border-border bg-surface-raised p-4">
@@ -322,7 +324,7 @@ export function FinanceScreen() {
             })
           )}
         </View>
-      </ScrollView>
+      </View>
     </Screen>
   );
 }

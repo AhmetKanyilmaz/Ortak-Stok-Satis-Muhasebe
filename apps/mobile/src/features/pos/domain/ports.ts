@@ -23,6 +23,7 @@ export interface CompleteSaleInput {
   readonly tenderedCashMinor?: MinorUnits;
   readonly customerId?: string | null;
   readonly customerName?: string | null;
+  readonly customerPhone?: string | null;
   readonly note?: string | null;
   readonly createdBy?: string | null;
 }

@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 
 import { useAuthSession } from '@/features/auth';
@@ -81,19 +81,21 @@ export function CustomersScreen() {
 
   return (
     <Screen>
-      <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, gap: 16 }}>
-        <View className="flex-row items-center justify-between">
-          <View className="flex-1 pr-3">
-            <Text variant="display">Müşteriler ve Veresiye</Text>
-            <Text variant="caption" className="mt-0.5 text-content-muted">
+      <View className="gap-4 pt-2">
+        <View className="flex-row items-start justify-between gap-3">
+          <View className="flex-1">
+            <Text variant="heading">Müşteriler ve Veresiye</Text>
+            <Text variant="caption" mono className="mt-1 text-content-muted">
               Toplam Alacak: {formatMinorMoneyTr(totalReceivablesMinor)}
             </Text>
           </View>
-          <Button
-            label={showAddForm ? 'Vazgeç' : 'Yeni Müşteri'}
-            variant={showAddForm ? 'secondary' : 'primary'}
-            onPress={() => setShowAddForm((v) => !v)}
-          />
+          <View className="shrink-0">
+            <Button
+              label={showAddForm ? 'Vazgeç' : 'Yeni Müşteri'}
+              variant={showAddForm ? 'secondary' : 'primary'}
+              onPress={() => setShowAddForm((v) => !v)}
+            />
+          </View>
         </View>
 
         {showAddForm ? (
@@ -167,7 +169,7 @@ export function CustomersScreen() {
             ))}
           </View>
         )}
-      </ScrollView>
+      </View>
     </Screen>
   );
 }

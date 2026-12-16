@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { History, Minus, Plus, ScanBarcode, Search } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
@@ -27,6 +28,7 @@ import { useCart, usePosRepository } from './pos-provider';
 
 export function PosSaleScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const activeOrganizationId = useAuthSession((s) => s.activeOrganizationId);
   const user = useAuthSession((s) => s.user);
   const { productRepo } = useCatalogRepositories();
@@ -48,6 +50,7 @@ export function PosSaleScreen() {
   const [cashTenderedText, setCashTenderedText] = useState('');
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lastCompletedSale, setLastCompletedSale] = useState<SaleSummary | null>(null);
@@ -134,6 +137,10 @@ export function PosSaleScreen() {
         }
       }
 
+      if (selectedMethod === 'credit' && !selectedCustomerId && !customerName.trim()) {
+        throw new Error('Veresiye satış için kayıtlı müşteri seçin veya yeni müşteri adı girin.');
+      }
+
       const detail = posRepo.completeSale({
         organizationId: activeOrganizationId,
         lines,
@@ -146,14 +153,17 @@ export function PosSaleScreen() {
         tenderedCashMinor,
         customerId: selectedMethod === 'credit' ? selectedCustomerId : null,
         customerName: selectedMethod === 'credit' ? customerName : null,
+        customerPhone: selectedMethod === 'credit' && !selectedCustomerId ? customerPhone : null,
         createdBy: user?.id ?? null,
       });
 
+      void queryClient.invalidateQueries();
       clearCart();
       setDiscountInput('');
       setCashTenderedText('');
       setSelectedCustomerId(null);
       setCustomerName('');
+      setCustomerPhone('');
       setPaymentModalOpen(false);
       setLastCompletedSale(detail.sale);
     } catch (error) {
@@ -480,7 +490,7 @@ export function PosSaleScreen() {
                   </View>
                 ) : null}
                 <TextField
-                  label="Müşteri Adı (İsteğe bağlı)"
+                  label="Müşteri Adı (Zorunlu)"
                   placeholder="Örn. Mehmet Demir"
                   value={customerName}
                   onChangeText={(text) => {
@@ -490,6 +500,15 @@ export function PosSaleScreen() {
                     }
                   }}
                 />
+                {!selectedCustomerId ? (
+                  <TextField
+                    label="Telefon (İsteğe bağlı)"
+                    placeholder="Örn. 0532 000 00 00"
+                    keyboardType="phone-pad"
+                    value={customerPhone}
+                    onChangeText={setCustomerPhone}
+                  />
+                ) : null}
               </View>
             ) : null}
 

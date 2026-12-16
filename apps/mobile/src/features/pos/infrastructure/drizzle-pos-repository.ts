@@ -18,6 +18,7 @@ import { addMinor, type MinorUnits } from '@/shared/domain/money';
 import { addQuantity, subtractQuantity } from '@/shared/domain/quantity';
 import { type LocalDrizzleDb } from '@/shared/infrastructure/db/client';
 import {
+  customers,
   inventoryBalances,
   saleItems,
   salePayments,
@@ -132,13 +133,71 @@ export class DrizzlePosRepository implements PosRepository {
     const nowMs = this.now();
     const saleId = createUuidV7(nowMs);
     const saleNumber = buildSaleNumber(nowMs, saleId);
+    const hasCreditPayment =
+      input.paymentMethod === 'credit' || input.payments.some((p) => p.method === 'credit');
+    const trimmedCustomerName = input.customerName?.trim() || null;
+
+    if (hasCreditPayment && !input.customerId && !trimmedCustomerName) {
+      throw new Error('Veresiye satış için müşteri seçin veya müşteri adı girin.');
+    }
 
     return this.db.transaction((tx) => {
+      let resolvedCustomerId: string | null = input.customerId ?? null;
+      let resolvedCustomerName: string | null = trimmedCustomerName;
+
+      if (hasCreditPayment && !resolvedCustomerId && trimmedCustomerName) {
+        const existingCustomers = tx
+          .select()
+          .from(customers)
+          .where(and(eq(customers.organizationId, input.organizationId), eq(customers.isArchived, false)))
+          .all();
+        const normalizedTarget = trimmedCustomerName.toLocaleLowerCase('tr-TR');
+        const matched = existingCustomers.find(
+          (c) => c.name.trim().toLocaleLowerCase('tr-TR') === normalizedTarget,
+        );
+
+        if (matched) {
+          resolvedCustomerId = matched.id;
+          resolvedCustomerName = matched.name;
+        } else {
+          const newCustomerId = createUuidV7(nowMs);
+          const newCustomerRow = {
+            id: newCustomerId,
+            organizationId: input.organizationId,
+            name: trimmedCustomerName,
+            phone: input.customerPhone?.trim() || null,
+            note: null,
+            isArchived: false,
+            createdAt: nowMs,
+            updatedAt: nowMs,
+          };
+          tx.insert(customers).values(newCustomerRow).run();
+          tx.insert(syncOutbox)
+            .values({
+              id: createUuidV7(nowMs),
+              operationId: createUuidV7(nowMs),
+              organizationId: input.organizationId,
+              aggregateType: 'customer',
+              aggregateId: newCustomerId,
+              operationType: 'customer.upsert',
+              payloadJson: JSON.stringify(newCustomerRow),
+              status: 'pending',
+              retryCount: 0,
+              nextRetryAt: null,
+              lastError: null,
+              createdAt: nowMs,
+              updatedAt: nowMs,
+            })
+            .run();
+          resolvedCustomerId = newCustomerId;
+        }
+      }
+
       tx.insert(sales)
         .values({
           id: saleId,
           organizationId: input.organizationId,
-          customerId: input.customerId ?? null,
+          customerId: resolvedCustomerId,
           saleNumber,
           status: 'completed',
           subtotalMinor: totals.subtotalMinor,
@@ -147,7 +206,7 @@ export class DrizzlePosRepository implements PosRepository {
           paymentMethod: input.paymentMethod,
           paidMinor,
           changeMinor,
-          customerName: input.customerName?.trim() || null,
+          customerName: resolvedCustomerName,
           note: input.note?.trim() || null,
           createdBy: input.createdBy ?? null,
           createdAt: nowMs,
@@ -278,8 +337,8 @@ export class DrizzlePosRepository implements PosRepository {
               paymentMethod: input.paymentMethod,
               paidMinor,
               changeMinor,
-              customerId: input.customerId ?? null,
-              customerName: input.customerName?.trim() || null,
+              customerId: resolvedCustomerId,
+              customerName: resolvedCustomerName,
               createdAt: nowMs,
             },
             items: itemPayloadList,

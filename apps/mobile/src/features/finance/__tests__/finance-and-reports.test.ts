@@ -306,4 +306,63 @@ describe('FT-07 Finance, Receivables & Reporting', () => {
       { vatRatePercent: 20, outputVatMinor: 12000, inputVatMinor: 10000 },
     ]);
   });
+
+  it('auto-creates customer card on credit sale with typed name and shows owed balance in list and dashboard', async () => {
+    const nowMs = new Date(2026, 11, 16, 14, 40, 0).getTime();
+    const ctx = await setupContext(nowMs);
+
+    const bread = ctx.productRepo.create({
+      organizationId: orgId,
+      categoryId: null,
+      name: 'Köy Ekmeği',
+      barcode: null,
+      sku: 'EKM-1',
+      purchasePriceMinor: 1000,
+      salePriceMinor: 2500,
+      vatRatePercent: 1,
+      unit: 'piece',
+      minStockMilli: 1000,
+    });
+
+    ctx.inventoryRepo.recordMovement({
+      kind: 'stock_in',
+      organizationId: orgId,
+      productId: bread.id,
+      quantityMilli: 10 * MILLI_PER_UNIT,
+      unitCostMinor: 1000,
+    });
+
+    const saleDetail = ctx.posRepo.completeSale({
+      organizationId: orgId,
+      lines: [
+        {
+          productId: bread.id,
+          productName: bread.name,
+          barcode: null,
+          unit: bread.unit,
+          vatRatePercent: bread.vatRatePercent,
+          quantityMilli: 4 * MILLI_PER_UNIT,
+          unitPriceMinor: 2500,
+          lineDiscountMinor: 0,
+        },
+      ],
+      cartDiscountMinor: 0,
+      paymentMethod: 'credit',
+      payments: [{ method: 'credit', amountMinor: 10000 }],
+      customerName: 'Ayşe Kaya',
+      customerPhone: '05331234567',
+    });
+
+    expect(saleDetail.sale.customerId).toBeTruthy();
+    expect(saleDetail.sale.customerName).toBe('Ayşe Kaya');
+
+    const customersList = ctx.customerRepo.listCustomersWithBalances(orgId);
+    expect(customersList).toHaveLength(1);
+    expect(customersList[0]?.customer.name).toBe('Ayşe Kaya');
+    expect(customersList[0]?.customer.phone).toBe('05331234567');
+    expect(customersList[0]?.balanceMinor).toBe(10000);
+
+    const dashboard = ctx.financeRepo.getDashboardSnapshot(orgId);
+    expect(dashboard.totalReceivablesMinor).toBe(10000);
+  });
 });

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 
 import {
   computeCustomerReceivablesBalance,
@@ -62,10 +62,86 @@ export class DrizzleCustomerRepository implements CustomerRepository {
     this.now = now;
   }
 
+  private reconcileOrphanCreditSales(organizationId: string): void {
+    const orphanSales = this.db
+      .select()
+      .from(sales)
+      .where(
+        and(
+          eq(sales.organizationId, organizationId),
+          eq(sales.paymentMethod, 'credit'),
+          isNull(sales.customerId),
+        ),
+      )
+      .all();
+
+    if (orphanSales.length === 0) {
+      return;
+    }
+
+    const nowMs = this.now();
+    this.db.transaction((tx) => {
+      const existingCustomers = tx
+        .select()
+        .from(customers)
+        .where(eq(customers.organizationId, organizationId))
+        .all();
+
+      const byName = new Map(
+        existingCustomers.map((c) => [c.name.trim().toLocaleLowerCase('tr-TR'), c]),
+      );
+
+      for (const sale of orphanSales) {
+        const displayName = sale.customerName?.trim() || 'Genel Veresiye Müşterisi';
+        const key = displayName.toLocaleLowerCase('tr-TR');
+        let customer = byName.get(key);
+
+        if (!customer) {
+          const newId = createUuidV7(nowMs);
+          customer = {
+            id: newId,
+            organizationId,
+            name: displayName,
+            phone: null,
+            note: null,
+            isArchived: false,
+            createdAt: nowMs,
+            updatedAt: nowMs,
+          };
+          tx.insert(customers).values(customer).run();
+          tx.insert(syncOutbox)
+            .values({
+              id: createUuidV7(nowMs),
+              operationId: createUuidV7(nowMs),
+              organizationId,
+              aggregateType: 'customer',
+              aggregateId: newId,
+              operationType: 'customer.upsert',
+              payloadJson: JSON.stringify(customer),
+              status: 'pending',
+              retryCount: 0,
+              nextRetryAt: null,
+              lastError: null,
+              createdAt: nowMs,
+              updatedAt: nowMs,
+            })
+            .run();
+          byName.set(key, customer);
+        }
+
+        tx.update(sales)
+          .set({ customerId: customer.id, customerName: customer.name })
+          .where(and(eq(sales.organizationId, organizationId), eq(sales.id, sale.id)))
+          .run();
+      }
+    });
+  }
+
   listCustomersWithBalances(
     organizationId: string,
     options?: { includeArchived?: boolean; search?: string },
   ): CustomerWithBalance[] {
+    this.reconcileOrphanCreditSales(organizationId);
     const customerRows = this.db
       .select()
       .from(customers)
