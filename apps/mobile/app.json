@@ -19,7 +19,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.ahmet54.mobile"
+      "package": "com.ahmet54.mobile",
+      "versionCode": 2
     },
     "web": {
       "output": "server",
