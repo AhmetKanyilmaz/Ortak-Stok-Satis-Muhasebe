@@ -1,5 +1,15 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuthSession } from '@/features/auth';
 import {
@@ -21,6 +31,7 @@ function currentTimestampMs(): number {
 }
 
 export function AiAssistantScreen() {
+  const insets = useSafeAreaInsets();
   const activeOrganizationId = useAuthSession((s) => s.activeOrganizationId);
   const aiGateway = useAiGateway();
 
@@ -61,6 +72,7 @@ export function AiAssistantScreen() {
         toolsUsed: reply.toolsUsed,
         provider: reply.provider,
         isMock: reply.isMock,
+        isLocalFallback: reply.isLocalFallback ?? reply.mode === 'local_fallback',
         createdAt: currentTimestampMs(),
       };
       setMessages((prev) => [...prev, assistantMsg]);
@@ -91,28 +103,34 @@ export function AiAssistantScreen() {
       title="Ortak Asistan"
       subtitle="Satış, stok ve tedarikçi sorularını yanıtlar"
       scroll={false}>
-      <View className="mb-3 flex-row items-center gap-3 rounded-lg border border-border bg-surface-raised p-3">
-        <Image
-          source={ORTAK_MASCOT}
-          accessibilityLabel="Ortak Asistan maskotu"
-          className="h-12 w-12 rounded-full border border-border"
-          resizeMode="cover"
-        />
-        <View className="flex-1">
-          <Text variant="label" className="font-semibold">
-            Ortak Asistan
-          </Text>
-          <Text variant="caption" muted>
-            Doğrulanmış kasa, stok ve satış verilerinizi anlık yorumlar.
-          </Text>
+      <KeyboardAvoidingView
+        className="flex-1"
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}>
+        <View className="mb-3 flex-row items-center gap-3 rounded-lg border border-border bg-surface-raised p-3">
+          <Image
+            source={ORTAK_MASCOT}
+            accessibilityLabel="Ortak Asistan maskotu"
+            className="h-12 w-12 rounded-full border border-border"
+            resizeMode="cover"
+          />
+          <View className="flex-1">
+            <Text variant="label" className="font-semibold">
+              Ortak Asistan
+            </Text>
+            <Text variant="caption" muted>
+              Doğrulanmış kasa, stok ve satış verilerinizi anlık yorumlar.
+            </Text>
+          </View>
         </View>
-      </View>
-      <View className="mb-3">
-        <Text variant="caption" muted className="mb-2">
-          Hızlı Sorular
-        </Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View className="flex-row gap-2">
+        <View className="mb-3">
+          <Text variant="caption" muted className="mb-2">
+            Hızlı Sorular
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, paddingRight: 16 }}>
             {QUICK_QUESTIONS_TR.map((q) => (
               <Pressable
                 key={q}
@@ -127,9 +145,8 @@ export function AiAssistantScreen() {
                 </Text>
               </Pressable>
             ))}
-          </View>
-        </ScrollView>
-      </View>
+          </ScrollView>
+        </View>
 
       {errorMessage ? (
         <View
@@ -192,7 +209,13 @@ export function AiAssistantScreen() {
                 {!isUser ? (
                   <View className="mt-2.5 gap-1.5 border-t border-border pt-2">
                     <View className="flex-row flex-wrap items-center gap-2">
-                      {msg.isMock ? (
+                      {msg.isLocalFallback ? (
+                        <View className="rounded-sm bg-warning/20 px-2 py-0.5">
+                          <Text variant="caption" className="font-semibold text-warning">
+                            Yerel Veri Özeti (Çevrimdışı / Sunucu Bağlı Değil)
+                          </Text>
+                        </View>
+                      ) : msg.isMock ? (
                         <View className="rounded-sm bg-warning/20 px-2 py-0.5">
                           <Text variant="caption" className="font-semibold text-warning">
                             Test Modu (Canlı LLM bağlı değil)
@@ -255,9 +278,11 @@ export function AiAssistantScreen() {
         ) : null}
       </ScrollView>
 
-      <View className="mt-2 flex-row items-center gap-2 border-t border-border pt-3">
+      <View
+        style={{ paddingBottom: Math.max(12, insets.bottom + 8) }}
+        className="mt-2 flex-row items-center gap-2 border-t border-border bg-surface pt-3">
         <TextInput
-          accessibilityLabel="AI Asistanına soru sor"
+          accessibilityLabel="Ortak Asistana soru sor"
           placeholder="Örn. Bugün ne kadar kazandım?"
           value={questionInput}
           onChangeText={setQuestionInput}
@@ -274,6 +299,7 @@ export function AiAssistantScreen() {
           }}
         />
       </View>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }

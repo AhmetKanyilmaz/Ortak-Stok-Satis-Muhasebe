@@ -26,6 +26,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   type AiAssistantGateway,
   AiProvider,
+  buildLocalDeterministicReply,
   SupabaseAiGateway,
 } from '@/features/ai';
 import {
@@ -213,7 +214,15 @@ async function performApplicationBoot(): Promise<BootState> {
     };
     const customerRepository: CustomerRepository = new DrizzleCustomerRepository(db);
     const financeRepository: FinanceRepository = new DrizzleFinanceRepository(db);
-    const aiGateway: AiAssistantGateway = new SupabaseAiGateway(supabaseClient);
+    const aiGateway: AiAssistantGateway = new SupabaseAiGateway(supabaseClient, (input) =>
+      buildLocalDeterministicReply(input.organizationId, input.question, {
+        financeRepository,
+        customerRepository,
+        productRepository: catalogRepositories.productRepo,
+        inventoryRepository,
+        supplierRepository: supplierRepositories.supplierRepo,
+      }),
+    );
     const outboxRepo: SyncOutboxRepository = new DrizzleSyncOutboxRepository(db);
     const syncEngine = new SyncEngine({
       outboxRepo,

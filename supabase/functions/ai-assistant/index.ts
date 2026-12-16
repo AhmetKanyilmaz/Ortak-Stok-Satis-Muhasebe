@@ -118,6 +118,7 @@ Deno.serve(async (req: Request) => {
       dataSnapshot,
       provider: result.provider,
       isMock: result.isMock,
+      mode: result.isMock ? 'mock_rpc' : 'live_ai',
     };
     return jsonResponse(payload, 200);
   } catch (err) {

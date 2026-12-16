@@ -28,6 +28,7 @@ export interface AiAssistantResponse {
   readonly dataSnapshot: Record<string, unknown>;
   readonly provider: AiProviderKind;
   readonly isMock: boolean;
+  readonly mode?: 'live_ai' | 'mock_rpc' | 'local_fallback';
 }
 
 export interface AiProviderConfig {

@@ -41,6 +41,8 @@ export const aiAssistantResponseSchema = z.object({
   dataSnapshot: z.record(z.string(), z.unknown()),
   provider: z.enum(['gemini', 'openai', 'deepseek', 'openrouter', 'groq', 'mock']),
   isMock: z.boolean(),
+  mode: z.enum(['live_ai', 'mock_rpc', 'local_fallback']).optional(),
+  isLocalFallback: z.boolean().optional(),
 });
 
 export type AiAssistantReply = z.infer<typeof aiAssistantResponseSchema>;
@@ -60,5 +62,6 @@ export interface AiChatMessage {
   readonly toolsUsed?: readonly AiAnalyticsToolName[];
   readonly provider?: AiAssistantReply['provider'];
   readonly isMock?: boolean;
+  readonly isLocalFallback?: boolean;
   readonly createdAt: number;
 }
