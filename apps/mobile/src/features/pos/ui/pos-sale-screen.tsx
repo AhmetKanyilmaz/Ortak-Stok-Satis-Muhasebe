@@ -7,6 +7,7 @@ import { useAuthSession } from '@/features/auth';
 import {
   BarcodeScannerView,
   formatMinorMoneyTr,
+  formatMoneyInputLive,
   parseMajorMoneyInput,
   type Product,
   PRODUCT_UNIT_SHORT_TR,
@@ -85,13 +86,14 @@ export function PosSaleScreen() {
   );
 
   const handleDiscountChange = (raw: string) => {
-    setDiscountInput(raw);
-    if (!raw.trim()) {
+    const formatted = formatMoneyInputLive(raw);
+    setDiscountInput(formatted);
+    if (!formatted.trim()) {
       setCartDiscount(0);
       return;
     }
     try {
-      const minor = parseMajorMoneyInput(raw);
+      const minor = parseMajorMoneyInput(formatted);
       setCartDiscount(minor);
     } catch {
       // Wait for complete decimal input
@@ -341,25 +343,29 @@ export function PosSaleScreen() {
         </ScrollView>
       )}
 
-      <View className="border-t border-border bg-surface pt-3 pb-2">
-        <View className="mb-2 flex-row items-center justify-between">
-          <Text variant="body" muted>
-            Toplam Tutar
-          </Text>
-          <Text variant="display" className="text-primary">
-            {formatMinorMoneyTr(totals.totalMinor)}
-          </Text>
+      {lines.length > 0 ? (
+        <View className="border-t border-primary/30 bg-surface-raised px-3 pt-2.5 pb-2">
+          <View className="flex-row items-center justify-between gap-3">
+            <View className="flex-1">
+              <Text variant="caption" muted>
+                {`${lines.length} ürün sepette`}
+              </Text>
+              <Text variant="display" className="text-primary">
+                {formatMinorMoneyTr(totals.totalMinor)}
+              </Text>
+            </View>
+            <Button
+              label="Ödemeye Geç"
+              variant="primary"
+              onPress={() => {
+                setScannerOpen(false);
+                setCashTenderedText('');
+                setPaymentModalOpen(true);
+              }}
+            />
+          </View>
         </View>
-        <Button
-          label="Ödeme Al"
-          variant="primary"
-          disabled={lines.length === 0}
-          onPress={() => {
-            setCashTenderedText('');
-            setPaymentModalOpen(true);
-          }}
-        />
-      </View>
+      ) : null}
 
       <Modal
         visible={paymentModalOpen}
@@ -413,7 +419,9 @@ export function PosSaleScreen() {
                   placeholder={formatMinorMoneyTr(totals.totalMinor)}
                   keyboardType="decimal-pad"
                   value={cashTenderedText}
-                  onChangeText={setCashTenderedText}
+                  onChangeText={(text) => {
+                    setCashTenderedText(formatMoneyInputLive(text));
+                  }}
                 />
                 <View className="rounded-sm border border-border bg-surface-raised p-3">
                   <Text variant="caption" muted>

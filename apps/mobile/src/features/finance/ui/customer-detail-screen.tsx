@@ -3,7 +3,7 @@ import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { useAuthSession } from '@/features/auth';
-import { formatMinorMoneyTr, parseMajorMoneyInput } from '@/features/catalog';
+import { formatMinorMoneyTr, formatMoneyInputLive, parseMajorMoneyInput } from '@/features/catalog';
 import {
   FINANCE_PAYMENT_METHOD_LABELS_TR,
   type CustomerCollectionRecord,
@@ -164,9 +164,9 @@ export function CustomerDetailScreen() {
             <TextField
               label="Tahsilat Tutarı (TL)"
               value={amountInput}
-              onChangeText={setAmountInput}
+              onChangeText={(text) => setAmountInput(formatMoneyInputLive(text))}
               keyboardType="decimal-pad"
-              placeholder="Örn. 500,00"
+              placeholder="Örn. 1.500,00"
             />
             <View className="flex-row gap-2">
               {(['cash', 'card', 'bank_transfer'] as const).map((m) => {

@@ -6,6 +6,7 @@ import m0001 from './0001_complete_machine_man.sql';
 import m0002 from './0002_good_stardust.sql';
 import m0003 from './0003_absent_shadow_king.sql';
 import m0004 from './0004_serious_wild_child.sql';
+import m0005 from './0005_damp_white_queen.sql';
 
   export default {
     journal,
@@ -14,7 +15,8 @@ import m0004 from './0004_serious_wild_child.sql';
 m0001,
 m0002,
 m0003,
-m0004
+m0004,
+m0005
     }
   }
   

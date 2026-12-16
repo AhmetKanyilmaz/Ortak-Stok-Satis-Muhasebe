@@ -3,7 +3,7 @@ import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 
 import { useAuthSession } from '@/features/auth';
-import { formatMinorMoneyTr, parseMajorMoneyInput } from '@/features/catalog';
+import { formatMinorMoneyTr, formatMoneyInputLive, parseMajorMoneyInput } from '@/features/catalog';
 import {
   FINANCE_ENTRY_TYPE_LABELS_TR,
   FINANCE_PAYMENT_METHOD_LABELS_TR,
@@ -221,9 +221,9 @@ export function FinanceScreen() {
             <TextField
               label="Tutar (TL)"
               value={amountInput}
-              onChangeText={setAmountInput}
+              onChangeText={(text) => setAmountInput(formatMoneyInputLive(text))}
               keyboardType="decimal-pad"
-              placeholder="Örn. 1250,00"
+              placeholder="Örn. 1.250,00"
             />
 
             <View className="flex-row gap-2">

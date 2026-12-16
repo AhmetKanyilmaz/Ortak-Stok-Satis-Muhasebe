@@ -38,7 +38,11 @@ export const PRODUCT_UNIT_SHORT_TR: Record<ProductUnit, string> = {
 
 export const VAT_RATES = [0, 1, 10, 20] as const;
 
-export type VatRatePercent = (typeof VAT_RATES)[number];
+export type VatRatePercent = number;
+
+export function isValidVatRatePercent(rate: number): boolean {
+  return Number.isInteger(rate) && rate >= 0 && rate <= 100;
+}
 
 export interface Category {
   readonly id: string;

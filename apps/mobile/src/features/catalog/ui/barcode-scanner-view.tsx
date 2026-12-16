@@ -1,4 +1,6 @@
+import type { AudioPlayer } from 'expo-audio';
 import { type BarcodeScanningResult, type BarcodeType, CameraView, useCameraPermissions } from 'expo-camera';
+import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking, View } from 'react-native';
 
@@ -11,6 +13,8 @@ import {
 import { Button } from '@/shared/ui/button';
 import { Text } from '@/shared/ui/text';
 import { TextField } from '@/shared/ui/text-field';
+
+const SCAN_BEEP_ASSET = require('../../../../assets/sounds/beep.wav') as number;
 
 export interface BarcodeScannerViewProps {
   readonly onBarcodeAccepted: (canonicalBarcode: string, source: BarcodeInputSource) => void;
@@ -49,6 +53,48 @@ export function BarcodeScannerView({
   const [manualCode, setManualCode] = useState('');
   const [scanError, setScanError] = useState<string | null>(null);
   const debouncerRef = useRef<BarcodeScanDebouncer>(new BarcodeScanDebouncer(900));
+  const beepPlayerRef = useRef<AudioPlayer | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const expoAudio = require('expo-audio') as {
+        createAudioPlayer?: (source: number) => AudioPlayer;
+      };
+      if (active && typeof expoAudio.createAudioPlayer === 'function') {
+        beepPlayerRef.current = expoAudio.createAudioPlayer(SCAN_BEEP_ASSET);
+      }
+    } catch {
+      // Fail silently if audio hardware/native module is unavailable
+    }
+    return () => {
+      active = false;
+      try {
+        beepPlayerRef.current?.release();
+      } catch {
+        // Ignore cleanup errors
+      }
+      beepPlayerRef.current = null;
+    };
+  }, []);
+
+  const triggerScanFeedback = useCallback(() => {
+    try {
+      const player = beepPlayerRef.current;
+      if (player) {
+        void player.seekTo(0);
+        player.play();
+      }
+    } catch {
+      // Fail silently if audio hardware is unavailable
+    }
+    try {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch {
+      // Fail silently if haptics are unavailable
+    }
+  }, []);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -77,12 +123,13 @@ export function BarcodeScannerView({
           return;
         }
         setScanError(null);
+        triggerScanFeedback();
         onBarcodeAccepted(normalized.canonical, normalized.symbology);
       } catch (error) {
         setScanError(error instanceof Error ? error.message : 'Barkod okunamadı.');
       }
     },
-    [isPaused, onBarcodeAccepted],
+    [isPaused, onBarcodeAccepted, triggerScanFeedback],
   );
 
   const handleManualSubmit = useCallback(() => {

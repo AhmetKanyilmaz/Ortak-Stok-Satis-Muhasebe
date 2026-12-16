@@ -251,7 +251,10 @@ export const products = sqliteTable(
     index('idx_products_org_category').on(table.organizationId, table.categoryId),
     check('products_purchase_price_chk', sql`${table.purchasePriceMinor} >= 0`),
     check('products_sale_price_chk', sql`${table.salePriceMinor} >= 0`),
-    check('products_vat_rate_chk', sql`${table.vatRatePercent} IN (0, 1, 10, 20)`),
+    check(
+      'products_vat_rate_chk',
+      sql`${table.vatRatePercent} >= 0 AND ${table.vatRatePercent} <= 100`,
+    ),
     check(
       'products_unit_chk',
       sql`${table.unit} IN ('piece', 'kg', 'g', 'liter', 'ml', 'pack', 'box', 'meter')`,

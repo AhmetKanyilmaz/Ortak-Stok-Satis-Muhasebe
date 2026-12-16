@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { parseQuantity } from '@/shared/domain/quantity';
 
 import { normalizeBarcode } from './barcode';
-import { PRODUCT_UNITS, VAT_RATES } from './entities';
+import { PRODUCT_UNITS } from './entities';
 import { parseMajorMoneyInput } from './money-input';
 
 export const categoryFormSchema = z.object({
@@ -72,9 +72,9 @@ export const productFormSchema = z.object({
     }),
   vatRatePercent: z
     .number()
-    .refine((val): val is (typeof VAT_RATES)[number] =>
-      (VAT_RATES as readonly number[]).includes(val),
-    ),
+    .int('KDV oranı tam sayı olmalıdır.')
+    .min(0, 'KDV oranı en az %0 olabilir.')
+    .max(100, 'KDV oranı en fazla %100 olabilir.'),
   unit: z.enum(PRODUCT_UNITS),
   minStock: z
     .string()
@@ -95,6 +95,28 @@ export const productFormSchema = z.object({
         ctx.addIssue({
           code: 'custom',
           message: 'Geçersiz miktar (en fazla 3 ondalık basamak, örn. 5 veya 0,750).',
+        });
+      }
+    }),
+  initialStock: z
+    .string()
+    .trim()
+    .superRefine((val, ctx) => {
+      if (!val) {
+        return;
+      }
+      try {
+        const milli = parseQuantity(val);
+        if (milli < 0) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Başlangıç stoğu negatif olamaz.',
+          });
+        }
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Geçersiz miktar (en fazla 3 ondalık basamak, örn. 10 veya 2,500).',
         });
       }
     }),

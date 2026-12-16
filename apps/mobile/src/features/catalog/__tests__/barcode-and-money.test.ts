@@ -3,11 +3,18 @@ import {
   BarcodeValidationError,
   formatMinorMoneyInput,
   formatMinorMoneyTr,
+  formatMoneyInputLive,
   normalizeBarcode,
   parseMajorMoneyInput,
   type Product,
+  productFormSchema,
   resolveScannedBarcodeOutcome,
 } from '@/features/catalog';
+import { DrizzleProductRepository } from '@/features/catalog/infrastructure/drizzle-product-repository';
+import { DrizzleInventoryRepository } from '@/features/inventory/infrastructure/drizzle-inventory-repository';
+import { createInMemoryTestDatabase } from '@/shared/infrastructure/db/__tests__/node-sqlite-test-adapter';
+import { runStartupMigrations } from '@/shared/infrastructure/db/migration-runner';
+import { organizations } from '@/shared/infrastructure/db/schema';
 
 const SAMPLE_PRODUCT: Product = {
   id: 'prod-1',
@@ -104,6 +111,84 @@ describe('Barcode Normalization, Debounce & Money Input (FT-03)', () => {
 
     expect(formatMinorMoneyTr(123450)).toBe('1.234,50 ₺');
     expect(formatMinorMoneyInput(3450)).toBe('34,50');
+    expect(formatMinorMoneyInput(2700050)).toBe('27.000,50');
+    expect(formatMoneyInputLive('27000')).toBe('27.000');
+    expect(formatMoneyInputLive('27000,50')).toBe('27.000,50');
+    expect(parseMajorMoneyInput('27.000')).toBe(2700000);
+    expect(parseMajorMoneyInput('27.000,50')).toBe(2700050);
     expect(() => parseMajorMoneyInput('12,345')).toThrow();
+  });
+
+  it('validates custom VAT rates (0..100 integer) and initial stock input', () => {
+    const base = {
+      name: 'Özel KDV Ürün',
+      barcode: '',
+      sku: '',
+      categoryId: null,
+      purchasePrice: '100,00',
+      salePrice: '150,00',
+      vatRatePercent: 18,
+      unit: 'piece' as const,
+      minStock: '2',
+      initialStock: '10,500',
+    };
+    expect(productFormSchema.safeParse(base).success).toBe(true);
+    expect(productFormSchema.safeParse({ ...base, vatRatePercent: 0 }).success).toBe(true);
+    expect(productFormSchema.safeParse({ ...base, vatRatePercent: 100 }).success).toBe(true);
+    expect(productFormSchema.safeParse({ ...base, vatRatePercent: -1 }).success).toBe(false);
+    expect(productFormSchema.safeParse({ ...base, vatRatePercent: 101 }).success).toBe(false);
+    expect(productFormSchema.safeParse({ ...base, vatRatePercent: 18.5 }).success).toBe(false);
+    expect(productFormSchema.safeParse({ ...base, initialStock: '-5' }).success).toBe(false);
+  });
+
+  it('persists custom VAT (e.g. 18%) and records initial stock_in movement on creation', async () => {
+    const { sqlite, db } = createInMemoryTestDatabase();
+    const res = await runStartupMigrations({ sqlite, db });
+    expect(res.status).toBe('ready');
+
+    const nowMs = 1_765_000_000_000;
+    const orgId = '01950000-0000-7000-8000-000000000901';
+    db.insert(organizations)
+      .values({
+        id: orgId,
+        name: 'Test İşletme',
+        taxOffice: null,
+        taxNumber: null,
+        currency: 'TRY',
+        timezone: 'Europe/Istanbul',
+        createdAt: nowMs,
+        updatedAt: nowMs,
+      })
+      .run();
+
+    const productRepo = new DrizzleProductRepository(db, () => nowMs);
+    const inventoryRepo = new DrizzleInventoryRepository(db, () => nowMs);
+
+    const created = productRepo.create({
+      organizationId: orgId,
+      categoryId: null,
+      name: 'Özel KDV Kalem',
+      barcode: null,
+      sku: null,
+      purchasePriceMinor: 2700000,
+      salePriceMinor: 3200000,
+      vatRatePercent: 18,
+      unit: 'piece',
+      minStockMilli: 2000,
+    });
+    expect(created.vatRatePercent).toBe(18);
+
+    inventoryRepo.recordMovement({
+      kind: 'stock_in',
+      organizationId: orgId,
+      productId: created.id,
+      quantityMilli: 5000,
+      unitCostMinor: created.purchasePriceMinor,
+      note: 'Başlangıç stoğu',
+    });
+
+    const balance = inventoryRepo.getBalance(orgId, created.id);
+    expect(balance?.currentStockMilli).toBe(5000);
+    expect(balance?.avgCostMinor).toBe(2700000);
   });
 });

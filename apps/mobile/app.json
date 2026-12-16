@@ -44,7 +44,8 @@
           "cameraPermission": "Barkod taramak ve ürün eklemek için kamera erişimine izin verin."
         }
       ],
-      "./plugins/with-windows-ndk-cxx-shared"
+      "./plugins/with-windows-ndk-cxx-shared",
+      "expo-audio"
     ],
     "experiments": {
       "typedRoutes": true,

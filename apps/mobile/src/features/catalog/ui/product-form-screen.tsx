@@ -13,12 +13,14 @@ import {
 } from '@/features/catalog/domain/entities';
 import {
   formatMinorMoneyInput,
+  formatMoneyInputLive,
   parseMajorMoneyInput,
 } from '@/features/catalog/domain/money-input';
 import {
   type ProductFormValues,
   productFormSchema,
 } from '@/features/catalog/domain/validation';
+import { useInventoryRepository } from '@/features/inventory';
 import { formatQuantity, parseQuantity } from '@/shared/domain/quantity';
 import { createZodResolver } from '@/shared/lib/zod-resolver';
 import { Button } from '@/shared/ui/button';
@@ -32,7 +34,9 @@ export function ProductFormScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ productId?: string; barcode?: string }>();
   const activeOrganizationId = useAuthSession((s) => s.activeOrganizationId);
+  const user = useAuthSession((s) => s.user);
   const repos = useCatalogRepositories();
+  const inventoryRepo = useInventoryRepository();
 
   const existingProduct = useMemo(() => {
     if (!activeOrganizationId || !params.productId) {
@@ -68,6 +72,7 @@ export function ProductFormScreen() {
       vatRatePercent: existingProduct?.vatRatePercent ?? 20,
       unit: existingProduct?.unit ?? 'piece',
       minStock: existingProduct ? formatQuantity(existingProduct.minStockMilli) : '0',
+      initialStock: '',
     },
   });
 
@@ -115,6 +120,8 @@ export function ProductFormScreen() {
         : 0;
       const salePriceMinor = parseMajorMoneyInput(values.salePrice);
       const minStockMilli = values.minStock.trim() ? parseQuantity(values.minStock) : 0;
+      const initialStockMilli =
+        !existingProduct && values.initialStock.trim() ? parseQuantity(values.initialStock) : 0;
 
       const payload = {
         organizationId: activeOrganizationId,
@@ -132,7 +139,18 @@ export function ProductFormScreen() {
       if (existingProduct) {
         repos.productRepo.update({ ...payload, id: existingProduct.id });
       } else {
-        repos.productRepo.create(payload);
+        const created = repos.productRepo.create(payload);
+        if (initialStockMilli > 0) {
+          inventoryRepo.recordMovement({
+            kind: 'stock_in',
+            organizationId: activeOrganizationId,
+            productId: created.id,
+            quantityMilli: initialStockMilli,
+            unitCostMinor: purchasePriceMinor,
+            note: 'Başlangıç stoğu',
+            createdBy: user?.id ?? null,
+          });
+        }
       }
 
       router.replace('/(tabs)/products');
@@ -335,7 +353,9 @@ export function ProductFormScreen() {
                   editable={!isSaving}
                   value={value}
                   onBlur={onBlur}
-                  onChangeText={onChange}
+                  onChangeText={(text) => {
+                    onChange(formatMoneyInputLive(text));
+                  }}
                   errorMessage={errors.purchasePrice?.message}
                 />
               )}
@@ -353,7 +373,9 @@ export function ProductFormScreen() {
                   editable={!isSaving}
                   value={value}
                   onBlur={onBlur}
-                  onChangeText={onChange}
+                  onChangeText={(text) => {
+                    onChange(formatMoneyInputLive(text));
+                  }}
                   errorMessage={errors.salePrice?.message}
                 />
               )}
@@ -369,27 +391,46 @@ export function ProductFormScreen() {
             control={control}
             name="vatRatePercent"
             render={({ field: { value, onChange } }) => (
-              <View className="flex-row gap-2">
-                {VAT_RATES.map((rate) => {
-                  const isSelected = value === rate;
-                  return (
-                    <Pressable
-                      key={rate}
-                      accessibilityRole="button"
-                      onPress={() => {
-                        onChange(rate);
-                      }}
-                      className={`min-h-[44px] flex-1 items-center justify-center rounded-md border ${
-                        isSelected ? 'border-primary bg-primary' : 'border-border bg-surface'
-                      }`}>
-                      <Text
-                        variant="label"
-                        className={isSelected ? 'font-semibold text-primary-contrast' : ''}>
-                        {`%${rate}`}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+              <View className="gap-2">
+                <View className="flex-row gap-2">
+                  {VAT_RATES.map((rate) => {
+                    const isSelected = value === rate;
+                    return (
+                      <Pressable
+                        key={rate}
+                        accessibilityRole="button"
+                        onPress={() => {
+                          onChange(rate);
+                        }}
+                        className={`min-h-[44px] flex-1 items-center justify-center rounded-md border ${
+                          isSelected ? 'border-primary bg-primary' : 'border-border bg-surface'
+                        }`}>
+                        <Text
+                          variant="label"
+                          className={isSelected ? 'font-semibold text-primary-contrast' : ''}>
+                          {`%${rate}`}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <TextField
+                  label="Özel KDV (%)"
+                  placeholder="0 - 100"
+                  keyboardType="number-pad"
+                  editable={!isSaving}
+                  value={String(value)}
+                  onChangeText={(text) => {
+                    const digits = text.replace(/\D/g, '');
+                    if (!digits) {
+                      onChange(0);
+                      return;
+                    }
+                    const parsed = Number.parseInt(digits, 10);
+                    onChange(Math.min(100, Math.max(0, parsed)));
+                  }}
+                  errorMessage={errors.vatRatePercent?.message}
+                />
               </View>
             )}
           />
@@ -446,6 +487,26 @@ export function ProductFormScreen() {
             />
           )}
         />
+
+        {!existingProduct ? (
+          <Controller
+            control={control}
+            name="initialStock"
+            render={({ field: { onChange, onBlur, value } }) => (
+              <TextField
+                label="Başlangıç Stoğu (İsteğe bağlı)"
+                placeholder="0"
+                keyboardType="decimal-pad"
+                editable={!isSaving}
+                value={value}
+                onBlur={onBlur}
+                onChangeText={onChange}
+                helperText="Girilirse alış fiyatı maliyet kabul edilerek ilk stok girişi kaydedilir."
+                errorMessage={errors.initialStock?.message}
+              />
+            )}
+          />
+        ) : null}
 
         <Button
           label={existingProduct ? 'Değişiklikleri Kaydet' : 'Ürünü Kaydet'}

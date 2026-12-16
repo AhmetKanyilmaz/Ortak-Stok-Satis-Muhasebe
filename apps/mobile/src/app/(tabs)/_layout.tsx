@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { BarChart3, MoreHorizontal, Package, Plus } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/shared/ui/text';
 
@@ -13,13 +14,20 @@ const INACTIVE = '#8A8F98';
  * The centre tab is a raised primary action so checkout is one tap from anywhere.
  */
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(0, insets.bottom);
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: ACTIVE,
         tabBarInactiveTintColor: INACTIVE,
-        tabBarStyle: { height: 64, paddingBottom: 8, paddingTop: 8 },
+        tabBarStyle: {
+          height: 64 + bottomInset,
+          paddingBottom: Math.max(8, bottomInset),
+          paddingTop: 8,
+        },
         tabBarLabelStyle: { fontSize: 11 },
       }}>
       <Tabs.Screen

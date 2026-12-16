@@ -26,6 +26,9 @@ export function parseMajorMoneyInput(input: string): MinorUnits {
     }
   } else if (normalized.includes(',')) {
     normalized = normalized.replace(',', '.');
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(normalized)) {
+    // Turkish thousand-grouped integer without decimals, e.g. "27.000" -> "27000"
+    normalized = normalized.replace(/\./g, '');
   }
 
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(normalized);
@@ -57,10 +60,51 @@ export function formatMinorMoneyTr(
   return `${negative ? '-' : ''}${groupThousandsTr(String(whole))},${fraction} ${symbol}`;
 }
 
-/** Formats integer minor units for form input editing ("12,50"). */
+/** Formats integer minor units for form input editing ("27.000,50"). */
 export function formatMinorMoneyInput(amountMinor: MinorUnits): string {
   const abs = Math.abs(amountMinor);
   const whole = Math.floor(abs / MINOR_UNITS_PER_MAJOR);
   const fraction = (abs % MINOR_UNITS_PER_MAJOR).toString().padStart(2, '0');
-  return `${whole},${fraction}`;
+  return `${groupThousandsTr(String(whole))},${fraction}`;
+}
+
+/**
+ * Formats live user money input with Turkish thousand separators ('.') and decimal comma (',').
+ * Example: "27000" -> "27.000", "27000,5" -> "27.000,5", "27000.50" -> "27.000,50" if dot is decimal.
+ */
+export function formatMoneyInputLive(raw: string): string {
+  const cleaned = raw.replace(/[^\d.,]/g, '');
+  if (!cleaned) {
+    return '';
+  }
+
+  const hasComma = cleaned.includes(',');
+  let wholeRaw = '';
+  let fracRaw = '';
+  let hasDecimalSeparator = false;
+
+  if (hasComma) {
+    hasDecimalSeparator = true;
+    const firstComma = cleaned.indexOf(',');
+    wholeRaw = cleaned.slice(0, firstComma).replace(/\D/g, '');
+    fracRaw = cleaned
+      .slice(firstComma + 1)
+      .replace(/\D/g, '')
+      .slice(0, 2);
+  } else {
+    // No comma: treat dots as thousand separators unless it looks like a 1-2 digit decimal suffix (e.g. "12.5")
+    const lastDot = cleaned.lastIndexOf('.');
+    const afterLastDot = lastDot >= 0 ? cleaned.slice(lastDot + 1) : '';
+    if (lastDot >= 0 && afterLastDot.length > 0 && afterLastDot.length <= 2) {
+      hasDecimalSeparator = true;
+      wholeRaw = cleaned.slice(0, lastDot).replace(/\D/g, '');
+      fracRaw = afterLastDot.replace(/\D/g, '').slice(0, 2);
+    } else {
+      wholeRaw = cleaned.replace(/\D/g, '');
+    }
+  }
+
+  const normalizedWhole = wholeRaw.replace(/^0+(?=\d)/, '') || (hasDecimalSeparator ? '0' : '');
+  const groupedWhole = normalizedWhole ? groupThousandsTr(normalizedWhole) : '';
+  return hasDecimalSeparator ? `${groupedWhole},${fracRaw}` : groupedWhole;
 }

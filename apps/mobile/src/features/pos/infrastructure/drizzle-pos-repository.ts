@@ -27,7 +27,7 @@ import {
 } from '@/shared/infrastructure/db/schema';
 
 function mapVatRate(rate: number): VatRatePercent {
-  if (rate === 0 || rate === 1 || rate === 10 || rate === 20) {
+  if (Number.isInteger(rate) && rate >= 0 && rate <= 100) {
     return rate;
   }
   return 20;
