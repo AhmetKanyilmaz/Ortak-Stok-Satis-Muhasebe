@@ -407,7 +407,10 @@ export const saleItems = sqliteTable(
     check('sale_items_unit_cost_chk', sql`${table.unitCostSnapshotMinor} >= 0`),
     check('sale_items_discount_chk', sql`${table.discountMinor} >= 0`),
     check('sale_items_line_total_chk', sql`${table.lineTotalMinor} >= 0`),
-    check('sale_items_vat_rate_chk', sql`${table.vatRatePercent} IN (0, 1, 10, 20)`),
+    check(
+      'sale_items_vat_rate_chk',
+      sql`${table.vatRatePercent} >= 0 AND ${table.vatRatePercent} <= 100`,
+    ),
   ],
 );
 
