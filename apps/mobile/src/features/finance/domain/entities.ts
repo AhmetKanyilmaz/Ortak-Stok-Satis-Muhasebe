@@ -116,6 +116,19 @@ export interface DashboardSnapshot {
   readonly cashRegisterNetMinor: MinorUnits;
 }
 
+export interface VatRateBreakdownItem {
+  readonly vatRatePercent: number;
+  readonly outputVatMinor: MinorUnits;
+  readonly inputVatMinor: MinorUnits;
+}
+
+export interface VatSummary {
+  readonly outputVatMinor: MinorUnits;
+  readonly inputVatMinor: MinorUnits;
+  readonly netVatMinor: MinorUnits;
+  readonly breakdown: readonly VatRateBreakdownItem[];
+}
+
 export interface ReportsSnapshot {
   readonly metrics: PeriodSalesMetrics;
   readonly paymentBreakdown: PaymentBreakdown;
@@ -125,4 +138,5 @@ export interface ReportsSnapshot {
   readonly criticalStockCount: number;
   readonly totalSupplierDebtMinor: MinorUnits;
   readonly totalReceivablesMinor: MinorUnits;
+  readonly vatSummary: VatSummary;
 }

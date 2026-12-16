@@ -232,6 +232,59 @@ export function ReportsScreen() {
           </View>
         </View>
 
+        <View className="gap-2.5 rounded-xl border border-border bg-surface-raised p-4">
+          <Text variant="heading">KDV Özeti (Tahmini)</Text>
+          <View className="flex-row items-center justify-between">
+            <Text variant="body" className="text-content-muted">
+              Hesaplanan KDV (Satışlar)
+            </Text>
+            <Text variant="body" className="font-semibold">
+              {formatMinorMoneyTr(snapshot.vatSummary.outputVatMinor)}
+            </Text>
+          </View>
+          <View className="flex-row items-center justify-between">
+            <Text variant="body" className="text-content-muted">
+              İndirilecek KDV (Alışlar)
+            </Text>
+            <Text variant="body" className="font-semibold text-primary">
+              {formatMinorMoneyTr(snapshot.vatSummary.inputVatMinor)}
+            </Text>
+          </View>
+          <View className="flex-row items-center justify-between border-t border-border pt-2">
+            <Text variant="body" className="font-semibold">
+              {snapshot.vatSummary.netVatMinor >= 0
+                ? 'Tahmini Ödenecek KDV'
+                : 'Tahmini Devreden KDV'}
+            </Text>
+            <Text
+              variant="body"
+              className={`font-semibold ${
+                snapshot.vatSummary.netVatMinor >= 0 ? 'text-warning' : 'text-success'
+              }`}
+            >
+              {formatMinorMoneyTr(Math.abs(snapshot.vatSummary.netVatMinor))}
+            </Text>
+          </View>
+          {snapshot.vatSummary.breakdown.length > 0 ? (
+            <View className="gap-1 border-t border-border pt-2">
+              {snapshot.vatSummary.breakdown.map((row) => (
+                <View key={row.vatRatePercent} className="flex-row items-center justify-between">
+                  <Text variant="caption" className="text-content-muted">
+                    {`%${row.vatRatePercent} KDV`}
+                  </Text>
+                  <Text variant="caption" className="text-content-muted">
+                    {`Satış: ${formatMinorMoneyTr(row.outputVatMinor)} · Alış: ${formatMinorMoneyTr(row.inputVatMinor)}`}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <Text variant="caption" className="mt-1 text-content-muted">
+            Bilgilendirme amaçlı iç yüzde tahmini hesabıdır; resmi KDV beyannamesi yerine geçmez.
+            Kesin tutarlar için mali müşavirinize danışın.
+          </Text>
+        </View>
+
         <View className="flex-row gap-2">
           <View className="flex-1">
             <Button

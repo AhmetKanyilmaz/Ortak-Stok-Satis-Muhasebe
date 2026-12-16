@@ -9,6 +9,7 @@ import {
   MILLI_PER_UNIT,
   type MilliQuantity,
   addQuantity,
+  multiplyByPrice,
   subtractQuantity,
 } from '@/shared/domain/quantity';
 
@@ -20,6 +21,8 @@ import {
   type PeriodSalesMetrics,
   type ReportPeriod,
   type TopSellingProductMetric,
+  type VatRateBreakdownItem,
+  type VatSummary,
 } from './entities';
 
 export interface AnalyticsSaleRow {
@@ -41,6 +44,15 @@ export interface AnalyticsSaleItemRow {
   readonly unitCostSnapshotMinor: MinorUnits;
   readonly discountMinor: MinorUnits;
   readonly lineTotalMinor: MinorUnits;
+  readonly vatRatePercent: number;
+}
+
+export interface AnalyticsStockInRow {
+  readonly productId: string;
+  readonly quantityDeltaMilli: MilliQuantity;
+  readonly unitCostMinor: MinorUnits;
+  readonly vatRatePercent: number;
+  readonly createdAt: number;
 }
 
 export interface AnalyticsSalePaymentRow {
@@ -391,4 +403,99 @@ export function computeTopSellingProducts(params: {
   return Array.from(map.values())
     .sort((a, b) => b.netRevenueMinor - a.netRevenueMinor)
     .slice(0, params.limit ?? 5);
+}
+
+/**
+ * Extracts Turkish inclusive ("iç yüzde") VAT from a tax-inclusive gross amount
+ * using exact BigInt arithmetic with round-half-up.
+ */
+export function extractInclusiveVatMinor(
+  grossMinor: MinorUnits,
+  vatRatePercent: number,
+): MinorUnits {
+  if (grossMinor <= 0 || vatRatePercent <= 0) {
+    return 0;
+  }
+  const vat = divRoundHalfUp(
+    BigInt(grossMinor) * BigInt(vatRatePercent),
+    BigInt(100 + vatRatePercent),
+  );
+  return toSafeMinor(vat, 'İç yüzde KDV');
+}
+
+export function computeVatSummary(params: {
+  startMs: number;
+  endMs: number;
+  sales: readonly AnalyticsSaleRow[];
+  saleItems: readonly AnalyticsSaleItemRow[];
+  stockInMovements: readonly AnalyticsStockInRow[];
+}): VatSummary {
+  const saleIds = new Set(
+    params.sales
+      .filter((s) => s.createdAt >= params.startMs && s.createdAt <= params.endMs)
+      .map((s) => s.id),
+  );
+
+  const byRate = new Map<number, { outputVatMinor: MinorUnits; inputVatMinor: MinorUnits }>();
+  let outputVatMinor: MinorUnits = 0;
+
+  for (const item of params.saleItems) {
+    if (!saleIds.has(item.saleId)) {
+      continue;
+    }
+    const netQtyMilli = Math.max(0, subtractQuantity(item.quantityMilli, item.returnedQuantityMilli));
+    if (netQtyMilli <= 0) {
+      continue;
+    }
+    const netLineRev = computeLineProportionalAmount(
+      item.lineTotalMinor,
+      netQtyMilli,
+      item.quantityMilli,
+    );
+    const vat = extractInclusiveVatMinor(netLineRev, item.vatRatePercent);
+    outputVatMinor = addMinor(outputVatMinor, vat);
+
+    if (vat > 0) {
+      const existing = byRate.get(item.vatRatePercent) ?? { outputVatMinor: 0, inputVatMinor: 0 };
+      existing.outputVatMinor = addMinor(existing.outputVatMinor, vat);
+      byRate.set(item.vatRatePercent, existing);
+    }
+  }
+
+  let inputVatMinor: MinorUnits = 0;
+  for (const movement of params.stockInMovements) {
+    if (movement.createdAt < params.startMs || movement.createdAt > params.endMs) {
+      continue;
+    }
+    if (movement.quantityDeltaMilli <= 0 || movement.unitCostMinor <= 0) {
+      continue;
+    }
+    const grossPurchaseMinor = multiplyByPrice(movement.quantityDeltaMilli, movement.unitCostMinor);
+    const vat = extractInclusiveVatMinor(grossPurchaseMinor, movement.vatRatePercent);
+    inputVatMinor = addMinor(inputVatMinor, vat);
+
+    if (vat > 0) {
+      const existing = byRate.get(movement.vatRatePercent) ?? {
+        outputVatMinor: 0,
+        inputVatMinor: 0,
+      };
+      existing.inputVatMinor = addMinor(existing.inputVatMinor, vat);
+      byRate.set(movement.vatRatePercent, existing);
+    }
+  }
+
+  const breakdown: VatRateBreakdownItem[] = Array.from(byRate.entries())
+    .sort(([a], [b]) => a - b)
+    .map(([vatRatePercent, totals]) => ({
+      vatRatePercent,
+      outputVatMinor: totals.outputVatMinor,
+      inputVatMinor: totals.inputVatMinor,
+    }));
+
+  return {
+    outputVatMinor,
+    inputVatMinor,
+    netVatMinor: subtractMinor(outputVatMinor, inputVatMinor),
+    breakdown,
+  };
 }

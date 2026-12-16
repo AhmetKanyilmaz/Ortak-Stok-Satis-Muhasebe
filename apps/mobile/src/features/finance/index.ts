@@ -5,6 +5,8 @@ export {
   computePaymentBreakdown,
   computePeriodMetrics,
   computeTopSellingProducts,
+  computeVatSummary,
+  extractInclusiveVatMinor,
   getPeriodBoundsMs,
 } from './domain/analytics';
 export {
@@ -24,6 +26,8 @@ export {
   type ReportPeriod,
   type ReportsSnapshot,
   type TopSellingProductMetric,
+  type VatRateBreakdownItem,
+  type VatSummary,
 } from './domain/entities';
 export type {
   CustomerRepository,

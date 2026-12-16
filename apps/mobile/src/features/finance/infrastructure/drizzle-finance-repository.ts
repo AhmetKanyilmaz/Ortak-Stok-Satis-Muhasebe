@@ -6,10 +6,12 @@ import {
   computePaymentBreakdown,
   computePeriodMetrics,
   computeTopSellingProducts,
+  computeVatSummary,
   type AnalyticsInventoryBalanceRow,
   type AnalyticsSaleItemRow,
   type AnalyticsSalePaymentRow,
   type AnalyticsSaleRow,
+  type AnalyticsStockInRow,
   type AnalyticsSupplierPaymentRow,
 } from '@/features/finance/domain/analytics';
 import {
@@ -37,6 +39,7 @@ import {
   saleItems,
   salePayments,
   sales,
+  stockMovements,
   supplierPayments,
   syncOutbox,
 } from '@/shared/infrastructure/db/schema';
@@ -183,10 +186,41 @@ export class DrizzleFinanceRepository implements FinanceRepository {
         unitCostSnapshotMinor: saleItems.unitCostSnapshotMinor,
         discountMinor: saleItems.discountMinor,
         lineTotalMinor: saleItems.lineTotalMinor,
+        vatRatePercent: saleItems.vatRatePercent,
       })
       .from(saleItems)
       .where(eq(saleItems.organizationId, organizationId))
       .all();
+
+    const allProductVatRows = this.db
+      .select({
+        id: products.id,
+        vatRatePercent: products.vatRatePercent,
+      })
+      .from(products)
+      .where(eq(products.organizationId, organizationId))
+      .all();
+    const productVatMap = new Map(allProductVatRows.map((p) => [p.id, p.vatRatePercent]));
+
+    const stockInRows: AnalyticsStockInRow[] = this.db
+      .select({
+        productId: stockMovements.productId,
+        quantityDeltaMilli: stockMovements.quantityDeltaMilli,
+        unitCostMinor: stockMovements.unitCostMinor,
+        createdAt: stockMovements.createdAt,
+      })
+      .from(stockMovements)
+      .where(
+        and(
+          eq(stockMovements.organizationId, organizationId),
+          eq(stockMovements.movementType, 'stock_in'),
+        ),
+      )
+      .all()
+      .map((row) => ({
+        ...row,
+        vatRatePercent: productVatMap.get(row.productId) ?? 20,
+      }));
 
     const paymentRows: AnalyticsSalePaymentRow[] = this.db
       .select({
@@ -327,6 +361,14 @@ export class DrizzleFinanceRepository implements FinanceRepository {
       totalCollectionsMinor = addMinor(totalCollectionsMinor, c.amountMinor);
     }
 
+    const vatSummary = computeVatSummary({
+      startMs: metrics.startMs,
+      endMs: metrics.endMs,
+      sales: saleRows,
+      saleItems: saleItemRows,
+      stockInMovements: stockInRows,
+    });
+
     return {
       metrics,
       paymentBreakdown,
@@ -336,6 +378,7 @@ export class DrizzleFinanceRepository implements FinanceRepository {
       criticalStockCount,
       totalSupplierDebtMinor: supplierDebt.remainingDebtMinor,
       totalReceivablesMinor: subtractMinor(totalCreditMinor, totalCollectionsMinor),
+      vatSummary,
     };
   }
 }

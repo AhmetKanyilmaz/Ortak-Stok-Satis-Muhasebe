@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 
 import { DrizzleProductRepository } from '@/features/catalog/infrastructure/drizzle-product-repository';
+import { extractInclusiveVatMinor } from '@/features/finance/domain/analytics';
 import { DrizzleCustomerRepository } from '@/features/finance/infrastructure/drizzle-customer-repository';
 import { DrizzleFinanceRepository } from '@/features/finance/infrastructure/drizzle-finance-repository';
 import { DrizzleInventoryRepository } from '@/features/inventory/infrastructure/drizzle-inventory-repository';
@@ -199,5 +200,110 @@ describe('FT-07 Finance, Receivables & Reporting', () => {
     expect(opTypes).toContain('customer.upsert');
     expect(opTypes).toContain('customer.collection');
     expect(opTypes).toContain('finance.entry');
+  });
+
+  it('extracts Turkish inclusive VAT accurately for %0, %1, %10, %20, and %18', () => {
+    expect(extractInclusiveVatMinor(10000, 0)).toBe(0);
+    expect(extractInclusiveVatMinor(10100, 1)).toBe(100); // 101,00 TL @ %1 -> 1,00 TL
+    expect(extractInclusiveVatMinor(11000, 10)).toBe(1000); // 110,00 TL @ %10 -> 10,00 TL
+    expect(extractInclusiveVatMinor(12000, 20)).toBe(2000); // 120,00 TL @ %20 -> 20,00 TL
+    expect(extractInclusiveVatMinor(11800, 18)).toBe(1800); // 118,00 TL @ %18 -> 18,00 TL
+    expect(extractInclusiveVatMinor(0, 20)).toBe(0);
+    expect(extractInclusiveVatMinor(-500, 20)).toBe(0);
+  });
+
+  it('computes Devreden KDV, Ödenecek KDV, and deducts returned sale items from output VAT', async () => {
+    const nowMs = new Date(2026, 11, 16, 11, 0, 0).getTime();
+    const ctx = await setupContext(nowMs);
+
+    const gadget = ctx.productRepo.create({
+      organizationId: orgId,
+      categoryId: null,
+      name: 'Elektronik Aksesuar',
+      barcode: null,
+      sku: 'ELK-1',
+      purchasePriceMinor: 12000, // 120,00 TL (%20 KDV -> 20,00 TL)
+      salePriceMinor: 24000, // 240,00 TL (%20 KDV -> 40,00 TL)
+      vatRatePercent: 20,
+      unit: 'piece',
+      minStockMilli: 1000,
+    });
+
+    // Stock in 5 units @ 120,00 TL = 600,00 TL -> input VAT = 100,00 TL (10000 minor)
+    ctx.inventoryRepo.recordMovement({
+      kind: 'stock_in',
+      organizationId: orgId,
+      productId: gadget.id,
+      quantityMilli: 5 * MILLI_PER_UNIT,
+      unitCostMinor: 12000,
+    });
+
+    // Sell 1 unit @ 240,00 TL -> output VAT = 40,00 TL (4000 minor) => Devreden KDV = 60,00 TL (-6000)
+    const sale1 = ctx.posRepo.completeSale({
+      organizationId: orgId,
+      lines: [
+        {
+          productId: gadget.id,
+          productName: gadget.name,
+          barcode: null,
+          unit: gadget.unit,
+          vatRatePercent: gadget.vatRatePercent,
+          quantityMilli: 1 * MILLI_PER_UNIT,
+          unitPriceMinor: 24000,
+          lineDiscountMinor: 0,
+        },
+      ],
+      cartDiscountMinor: 0,
+      paymentMethod: 'cash',
+      payments: [{ method: 'cash', amountMinor: 24000 }],
+    });
+
+    const devredenReport = ctx.financeRepo.getReportsSnapshot(orgId, 'daily');
+    expect(devredenReport.vatSummary.outputVatMinor).toBe(4000);
+    expect(devredenReport.vatSummary.inputVatMinor).toBe(10000);
+    expect(devredenReport.vatSummary.netVatMinor).toBe(-6000);
+
+    // Sell 3 more units @ 240,00 TL = 720,00 TL (output VAT +120,00 TL -> total 160,00 TL)
+    const sale2 = ctx.posRepo.completeSale({
+      organizationId: orgId,
+      lines: [
+        {
+          productId: gadget.id,
+          productName: gadget.name,
+          barcode: null,
+          unit: gadget.unit,
+          vatRatePercent: gadget.vatRatePercent,
+          quantityMilli: 3 * MILLI_PER_UNIT,
+          unitPriceMinor: 24000,
+          lineDiscountMinor: 0,
+        },
+      ],
+      cartDiscountMinor: 0,
+      paymentMethod: 'card',
+      payments: [{ method: 'card', amountMinor: 72000 }],
+    });
+
+    const odenecekReport = ctx.financeRepo.getReportsSnapshot(orgId, 'daily');
+    expect(odenecekReport.vatSummary.outputVatMinor).toBe(16000);
+    expect(odenecekReport.vatSummary.inputVatMinor).toBe(10000);
+    expect(odenecekReport.vatSummary.netVatMinor).toBe(6000);
+
+    // Return 1 unit from sale2 -> output VAT drops by 40,00 TL to 120,00 TL (net = +20,00 TL)
+    const sale2ItemId = sale2.items[0]?.id;
+    expect(sale2ItemId).toBeDefined();
+    ctx.posRepo.returnSaleItems({
+      organizationId: orgId,
+      saleId: sale2.sale.id,
+      lines: [{ saleItemId: sale2ItemId!, returnQuantityMilli: 1 * MILLI_PER_UNIT }],
+    });
+    expect(sale1.sale.id).toBeDefined();
+
+    const afterReturnReport = ctx.financeRepo.getReportsSnapshot(orgId, 'daily');
+    expect(afterReturnReport.vatSummary.outputVatMinor).toBe(12000);
+    expect(afterReturnReport.vatSummary.inputVatMinor).toBe(10000);
+    expect(afterReturnReport.vatSummary.netVatMinor).toBe(2000);
+    expect(afterReturnReport.vatSummary.breakdown).toEqual([
+      { vatRatePercent: 20, outputVatMinor: 12000, inputVatMinor: 10000 },
+    ]);
   });
 });
